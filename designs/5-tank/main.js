@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const {sin,cos,atan2,hypot,min,max,abs,exp,PI} = Math;
-  const radius=16.9, water=-7.4, boat=[2.4,water,11.9];
+  const radius=16.9, water=-7.4;
   const clamp = (n,a,b) => min(b,max(a,n));
   const delta = a => atan2(sin(a),cos(a));
   const smooth = (a,b,n) => {n=clamp((n-a)/(b-a),0,1);return n*n*(3-2*n)};
@@ -15,24 +15,32 @@
     tag.innerHTML='<span></span>';
     const heading=el.querySelector('h2');
     tag.firstChild.textContent=heading.textContent;
-    const link=el.querySelector('a.primary');
-    if(link){
+    const link=heading.querySelector('a')||el.querySelector('a.primary');
+    if(link && !heading.contains(link)){
       const title=document.createElement('a');
       title.href=link.href;
       title.textContent=heading.textContent;
       heading.replaceChildren(title);
     }
     tag.onclick=()=>detect(i);
-    $('menu').append(tag);
-    return {el,tag,link,glow:0};
+    return {el,tag,link,shape:i};
   });
-  // GitHub and LinkedIn sit in glass globes on cables, like the light sources lowered into real detectors.
-  const globes=[...document.querySelectorAll('#list>p a')].map((el,i)=>{
+  const [github,linkedin]=[...document.querySelectorAll('#list>p a')].map((el,i)=>{
     const tag=el.cloneNode();
     tag.append(Object.assign(document.createElement('span'),{textContent:el.textContent}));
-    $('links').append(tag);
-    return {tag,shape:5+i,at:[0,0,0],bright:0};
+    return {tag,shape:5+i};
   });
+  const globes=[items[0],items[2],linkedin,items[4],github,items[1],items[3]];
+  const mounts=[[-8,3,10],[7.9,6.25,11.7],[13,1,5],[-10,2,-8],[5,10,-10],[-13,12,1],[1,1,13]];
+  const lamps=new Float32Array(mounts.flat());
+  globes.forEach((g,i)=>{
+    g.at=mounts[i].slice();
+    g.home=g.at[1];
+  });
+  for(const g of globes){
+    g.bright=0;
+    $('links').append(g.tag);
+  }
 
   const hologramLink=document.createElement('a');
   $('links').append(hologramLink);
@@ -40,7 +48,7 @@
   const tank=$('tank');
   let draw,light,bodies;
   function start(){
-    try{draw=detector(tank);light=draw&&holograms(tank);bodies=draw&&figures(tank)}
+    try{draw=detector(tank,lamps);light=draw&&holograms(tank);bodies=draw&&figures(tank,lamps)}
     catch(error){console.warn(error);draw=null}
     document.body.classList.toggle('static',!draw);
     $('list').hidden=!!draw;
@@ -50,7 +58,7 @@
   let mode, active=-1, orbit=0, orbitGoal=0, tilt=0, cam, move, drag, frameId=0, last=0, startedAt=0;
   // How high the visitor is, from 0 at the water to 1 overhead. The camera eases towards the goal.
   let rise=0, riseGoal=0, lift=0, liftGoal=0, spin=0;
-  let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, focusOn=-1, eventAt=-99, told=false, house=1, beam=0;
+  let target=[0,0,0], sent=-10, reach=3.36, focusOn=-1, eventAt=-99, told=false, house=1, beam=0;
   let hoist=0, quality=1, pace=.033, checked=0;
 
   // ---- camera
@@ -61,19 +69,16 @@
   }
   function overview(bottom){
     const mobile=small(),aspect=innerWidth/innerHeight;
-    if(bottom)return mobile?aim([13,water+1.3,0],[boat[0],water+1,boat[2]],1.9,0,.1)
-      :{eye:[13,water+1.3,0],yaw:-1.22,pitch:.27,zoom:clamp(2.23/aspect,1.1,1.72)};
-    return {eye:[15.35,12,0],yaw:mobile?-1.035:-1.35,pitch:mobile?-1.0:-.675,zoom:mobile?2.45:clamp(2.36/aspect,1.12,1.7)};
+    if(bottom)return mobile?{eye:[13,water+1.3,0],yaw:-1.13,pitch:.04,zoom:clamp(1.22/aspect,2,3.1)}
+      :{eye:[3.2,water+1.3,-12.6],yaw:-.35,pitch:.25,zoom:clamp(2.66/aspect,1.38,2.1)};
+    return {eye:mobile?[15.35,12,0]:[3.8,12,-14.85],yaw:mobile?-1.035:-.26,pitch:mobile?-1.0:-.675,zoom:mobile?2.45:clamp(2.36/aspect,1.12,1.7)};
   }
-  // A few metres from the crew, low over the water.
-  const beside=()=>aim([8.7,-5.5,4.5],[boat[0],small()?-3.6:-4.35,boat[2]],small()?1.75:clamp(1.8/(innerWidth/innerHeight),1.05,1.4));
-  // Across the tank, as far from the crew as the wall allows.
   const colossus=[4.2,.3,6.2], impact=point(-.12,2.4);
   const muonCentre=[colossus[0],colossus[1]+1.1,colossus[2]];
   const linkSizes=[[8,12],[10,12],[8,12],[13,6],[12,8]];
   const across=()=>aim([13.3-lift*1.5,-3.4+lift*17,-9+lift*1.5],colossus,small()?1.95:clamp(2.35/(innerWidth/innerHeight),1.25,1.75),small()?0:.19,small()?.2:0);
   function pose(){
-    if(mode==='crew'){const c=beside();return {...c,yaw:c.yaw+orbit,pitch:c.pitch+tilt}}
+
     if(mode==='event')return across();
     const {eye:[x,y,z],yaw,pitch,zoom}=between(overview(true),overview(false),rise);
     return {eye:[x*cos(orbit)+z*sin(orbit),y,z*cos(orbit)-x*sin(orbit)],yaw:yaw+orbit,pitch:clamp(pitch+tilt,-1.49,1.49),zoom};
@@ -130,34 +135,33 @@
   function setMode(next){
     mode=document.body.dataset.mode=next;
     $('intro').inert=mode!=='home';
-    $('menu').inert=mode!=='crew';
+
     $('project').inert=mode!=='event';
     $('project').classList.remove('show');
     hologramLink.classList.remove('on');
     hologramLink.removeAttribute('href');
-    $('back').lastChild.textContent=mode==='event'?'Back to the crew':'Home';
+    $('back').lastChild.textContent=mode==='event'?'Back to projects':'Home';
   }
   function home(){
+    focusOn=active;
     orbit=orbitGoal=tilt=rise=riseGoal=0;active=-1;
-    setMode('home');fly(mode==='crew'?1.2:1.5);
+    setMode('home');fly(1.5);
   }
-  function crew(){
-    const from=active;
-    active=-1;orbit=orbitGoal=tilt=rise=riseGoal=0;
-    setMode('crew');
-    menuAt=seconds()+(from<0?1.05:.55);
-    fly(from<0?1.75:1.3);
-    focusOn=max(0,from);
+  let returnMode='home';
+  function back(){
+    if(mode!=='event'||returnMode==='home')return home();
+    focusOn=active;active=-1;
+    setMode('free');fly(1.5);
   }
-  // The visitor picks a project. The camera falls back, and the detector records an event that builds it.
   function detect(i){
     const again=mode==='event';
+    if(!again)returnMode=mode;
     active=(i+5)%5;lift=liftGoal=spin=0;
     setMode('event');
     const {tag,link}=items[active];
     if(link){
       hologramLink.href=link.href;
-      hologramLink.setAttribute('aria-label',tag.textContent+' · '+link.textContent);
+      hologramLink.setAttribute('aria-label',link.hostname==='github.com'?tag.textContent+' on GitHub':link.textContent);
     }
     eventAt=seconds()+(again?-1:.12);told=false;
     $('project').replaceChildren(...[...items[active].el.children].map(n=>n.cloneNode(true)));
@@ -173,11 +177,11 @@
   function turn(by){
     if(move)return;
     if(mode==='event'){spin+=by;return wake()}
-    if(mode==='crew'){orbitGoal=clamp(orbitGoal+by*.4,small()?-.03:-.5,small()?.03:.5);return wake()}
+
     orbitGoal+=by;free();
   }
   function climb(by){
-    if(move||mode==='crew')return;
+    if(move)return;
     if(mode==='event'){liftGoal=clamp(liftGoal+by,0,1);return wake()}
     riseGoal=clamp(riseGoal+by,0,1);free();
   }
@@ -187,35 +191,13 @@
   $('elevation').oninput=e=>{riseGoal=(e.target.valueAsNumber-1.3)/18.1;free()};
 
   // ---- drawing
-  const toward=(from,to,k)=>from.map((n,i)=>n+(to[i]-n)*k);
-  const projector=[boat[0]+.05,water+.47,boat[2]-.04];
-  // Where each object floats above the boat. Phones get two rows.
-  function place(i){
-    const c=beside(),right=[cos(c.yaw),0,-sin(c.yaw)];
-    const mobile=small(), reachX=c.zoom*innerWidth/innerHeight*9.7;
-    let x,y;
-    if(mobile){const row=i>2;x=(row?(i-3.5):(i-1))*reachX*.31;y=row?-4.05:i===1?-1.35:-2}
-    else{x=(i-2)*min(innerHeight<520?3.3:2.3,reachX*.17);y=-3.1-(i-2)**2*.17}
-    return [boat[0]+right[0]*x,y,boat[2]+right[2]*x];
-  }
   function glowing(t){
     const list=[], still=calm.matches;
-    if(mode==='crew'||mode==='event'&&!still&&t-eventAt<.45){
-      items.forEach((it,i)=>{
-        const lit=mode==='crew'&&it.tag.matches(':hover,:focus-visible');
-        it.glow+=(lit-it.glow)*(still?1:.2);
-        let size=(small()?.68:.76)*(1+.16*it.glow), gain=.8+.8*it.glow, centre=place(i);
-        if(mode==='event'){
-          // The chosen object collapses to a point as the camera leaves.
-          const k=smooth(0,.3,t-eventAt+.12);
-          if(i!==active)gain*=1-k;
-          else{size*=1-.94*k;gain*=1+k}
-        }
-        const time=still?99:t-menuAt-i*.09;
-        if(time<0)return;
-        list.push({shape:i,centre,size,source:projector,time,gain,sway:sin(t*.7+i)*.35*(1-it.glow),reflect:true});
-        list.push({kind:1,centre:toward(centre,projector,small()?.05:.12),source:projector,size:.12+.1*it.glow,time:still?.35:min(.35,time),gain:.24+.3*it.glow});
-      });
+    const phase=still?1.04:(t-startedAt+.16)%7;
+    if(mode==='home'&&phase<3.8){
+      const source=small()?[-1,-6.4,5]:[1,-6.8,-3];
+      const centre=small()?[2,-2.4,10]:[6.5,-4.7,-2];
+      list.push({kind:3,source,centre,time:phase,gain:1.05,reflect:true});
     }
     if(mode==='event'){
       const age=still?99:t-eventAt;
@@ -224,7 +206,7 @@
       if(age>1.3&&age<2.2)list.push({kind:2,centre:vertex,wall:impact,spread:9,time:age-1.3,gain:1});
       if(age>2)list.push({shape:active,centre:active===1?muonCentre:colossus,size:5.7,wall:impact,spread:9,time:age-2,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:spin+sin((still?0:t-eventAt)*.45)*.3,reflect:true});
     }
-    for(const g of globes)list.push({shape:g.shape,centre:g.at,size:.335,source:g.at,time:99,gain:1.25+.8*g.bright,sway:still?0:sin(t*.5+g.shape*2)*.2});
+    for(const g of globes)list.push({shape:g.shape,centre:g.at,size:.88,reflect:true,source:g.at,time:99,gain:1.25+.8*g.bright,sway:still?0:sin(t*.5+g.shape*2)*.2});
     return list;
   }
   function overlay(){
@@ -234,23 +216,16 @@
       el.classList.toggle('on',on);el.inert=!on;
       if(on){el.style.width=max(48,p.scale*wide)+'px';el.style.height=max(48,p.scale*tall)+'px';el.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`}
     };
-    cover($('hail'),[boat[0],water+.7,boat[2]],3.8,2.4);
-    globes.forEach(g=>cover(g.tag,g.at,1.05,1.05));
+    globes.forEach(g=>cover(g.tag,g.at,2.65,2.65));
     if(hologramLink.hasAttribute('href')){
       cover(hologramLink,colossus,...linkSizes[active],$('project').classList.contains('show'));
     }
     $('ride').querySelector('span').textContent=riseGoal>.5?'Water level':'Overhead';
     $('ride').classList.toggle('up',riseGoal<=.5);
-    if(mode==='crew'){
-      items.forEach((it,i)=>{
-        const p=project(place(i)),s=p.scale*(small()?1.2:1.4);
-        it.tag.style.width=max(48,s)+'px';it.tag.style.height=max(48,s*1.14)+'px';
-        it.tag.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`;
-      });
-      const ready=calm.matches||seconds()>menuAt+.7;
-      $('menu').classList.toggle('show',ready);
-      if(ready&&focusOn>=0){items[focusOn].tag.focus({preventScroll:true});focusOn=-1}
-    }else $('menu').classList.remove('show');
+    if(near&&focusOn>=0){
+      items[focusOn].tag.focus({preventScroll:true});
+      focusOn=-1;
+    }
     const height=(cam.eye[1]-water).toFixed(1);
     if($('height').textContent!==height+' m'){
       $('pointer').style.top=clamp((19.4-height)/18.1*100,0,100)+'%';
@@ -277,9 +252,9 @@
       cam=pose();
     }
     const lit=el=>el.matches(':hover,:focus-visible')?1:0;
-    // The globes are winched up out of the way while the crew or a project has the stage.
-    hoist+=((mode==='crew'||mode==='event'?1:0)-hoist)*(still?1:1-exp(-dt*2.2));
-    for(const g of globes){g.bright+=(lit(g.tag)-g.bright)*ease;g.at[1]=g.home+hoist*14}
+
+    hoist+=((mode==='event'?1:0)-hoist)*(still?1:1-exp(-dt*2.2));
+    for(const g of globes){g.bright+=(lit(g.tag)-g.bright)*ease;g.at[1]=g.home+hoist*32}
     const age=t-eventAt;
     if(mode==='event'){
       if(!told&&(still||age>1.38)){told=true;target=impact;reach=9;sent=still?-10:t}
@@ -287,7 +262,7 @@
       if(told&&!still&&t-sent>7.5){target=impact;reach=9;sent=t}
       if(still||age>2.8)$('project').classList.add('show');
     }
-    const dark=mode==='event'?.52:mode==='crew'?.5:1, shine=mode==='event'?smooth(2.1,3.4,still?9:age):0;
+    const dark=mode==='event'?.52:1, shine=mode==='event'?smooth(2.1,3.4,still?9:age):0;
     house=still?dark:house+(dark-house)*(1-exp(-dt*3.2));
     beam=still?shine:beam+(shine-beam)*(1-exp(-dt*6));
     // Wait until startup settles before adjusting resolution, and ignore single-frame tab hiccups.
@@ -308,20 +283,9 @@
 
   // ---- input
   $('home').onclick=home;
-  $('hail').onclick=crew;
-  // The globes hang between the name and the boat in the opening view.
-  function hang(){
-    const c=overview(true),mobile=small(),aspect=innerWidth/innerHeight;
-    (mobile?[[.24,.2,9],[.72,.14,10.5]]:[[.56,.36,8.6],[.69,.2,10.4]]).forEach(([sx,sy,depth],i)=>{
-      const a=(sx-.5)*c.zoom*aspect*depth,b=(.5-sy)*c.zoom*depth;
-      const f=depth*cos(c.pitch)-b*sin(c.pitch);
-      const at=globes[i].at=[c.eye[0]+a*cos(c.yaw)+f*sin(c.yaw),c.eye[1]+b*cos(c.pitch)+depth*sin(c.pitch),c.eye[2]-a*sin(c.yaw)+f*cos(c.yaw)];
-      globes[i].home=at[1];
-    });
-  }
-  hang();
+
   $('ride').onclick=ride;
-  $('back').onclick=()=>mode==='event'?crew():home();
+  $('back').onclick=back;
   let noteTimer;
   // iPhones have no full screen for pages, so they get no button.
   $('fullscreen').hidden=!document.documentElement.requestFullscreen;
@@ -339,24 +303,28 @@
   document.addEventListener('fullscreenchange',()=>$('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen'));
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||!draw)return;
-    if(e.key==='Escape')return mode==='event'?crew():home();
+    if(e.key==='Escape')return back();
     if(e.target===$('elevation'))return;
     if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();return climb(e.key==='ArrowUp'?.13:-.13)}
     if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
     const step=e.key==='ArrowRight'?1:-1;
-    if(mode==='crew'){
-      const i=items.findIndex(it=>it.tag===document.activeElement);
-      items[(i+step+items.length)%items.length].tag.focus();
-    }else if(mode==='event')detect(active+step);
+    const i=globes.findIndex(g=>g.tag===document.activeElement);
+    if(mode==='event')detect(active+step);
+    else if(i>=0){
+      for(let n=1;n<=globes.length;n++){
+        const next=globes[(i+step*n+globes.length)%globes.length].tag;
+        if(!next.inert){next.focus();break}
+      }
+    }
     else turn(step*.22);
   });
   for(const type of ['mouseover','mouseout','focusin','focusout'])$('stage').addEventListener(type,wake);
-  // A drag may start on the boat, a globe or a menu item. Only a press that stays put counts as a click there.
+  // A drag may start on a globe. Only a press that stays put counts as a click there.
   const stage=$('stage');
   let dragged=false;
   stage.onpointerdown=e=>{
     dragged=false;
-    if(!draw||!e.isPrimary||e.button!==0||!(e.target===tank||e.target.closest('#hail,#links,#menu')))return;
+    if(!draw||!e.isPrimary||e.button!==0||!(e.target===tank||e.target.closest('#links')))return;
     drag={x:e.clientX,y:e.clientY,moved:false,wall:e.target===tank};
   };
   stage.addEventListener('click',e=>{if(dragged){dragged=false;e.preventDefault();e.stopPropagation()}},true);
@@ -368,10 +336,7 @@
     if(!drag.moved){stage.setPointerCapture(e.pointerId);dragged=true;free();Object.assign(drag,{moved:true,orbit,tilt,rise:riseGoal,lift:liftGoal,spin})}
     const turn=dx*2.5/innerHeight, touch=e.pointerType!=='mouse';
     if(mode==='event'){spin=drag.spin-turn;liftGoal=clamp(drag.lift+dy/innerHeight,0,1)}
-    else if(mode==='crew'){
-      orbit=orbitGoal=clamp(drag.orbit-turn*.4,small()?-.03:-.5,small()?.03:.5);tilt=clamp(drag.tilt+dy*.4/innerHeight,-.12,.4);
-      if(touch&&dy>innerHeight*.16){drag=null;home()}
-    }else{
+    else{
       orbit=orbitGoal=drag.orbit-turn;
       // A finger moves you up and down like a page. A mouse tilts the view.
       if(touch)riseGoal=clamp(drag.rise+dy/innerHeight*1.3,0,1);
@@ -398,7 +363,7 @@
     if(e.deltaX)turn(e.deltaX*scale*.0025);
     if(e.deltaY)climb(-e.deltaY*scale*.00105);
   },{passive:false});
-  addEventListener('resize',()=>{quality=1;move=null;hang();cam=pose();wake()});
+  addEventListener('resize',()=>{quality=1;move=null;cam=pose();wake()});
   document.addEventListener('visibilitychange',wake);
   calm.addEventListener('change',wake);
   tank.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null;home();document.body.classList.add('static');$('list').hidden=false});

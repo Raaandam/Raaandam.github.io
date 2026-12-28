@@ -1,5 +1,5 @@
-// Draws the glass globes and cables that hold the GitHub and LinkedIn links.
-function figures(canvas){
+// Draws the glass globes and cables that hold the projects and social links.
+function figures(canvas,lamps){
   const gl=canvas.getContext('webgl2');
   const program=gl.createProgram();
   for(const [type,source] of [[gl.VERTEX_SHADER,`#version 300 es
@@ -14,7 +14,7 @@ out vec3 P, N;
 out float above;
 flat out int kind;
 void main(){
-  vec3 p=at,n=normal;
+  vec3 p=at*2.65,n=normal;
   kind=int(info.x+.5)&15;
   p.x+=.03*sin(t*.5+shift.z)*(1.-p.y*.02);
   above=p.y+shift.y-level;
@@ -39,7 +39,7 @@ uniform vec4 beam;
 uniform float house, mirror, level, bright;
 uniform highp int globe;
 out vec4 color;
-const vec3 lamp[5]=vec3[5](vec3(-8.,3.,10.),vec3(7.9,6.25,11.7),vec3(13.,1.,5.),vec3(-10.,2.,-8.),vec3(5.,10.,-10.));
+uniform vec3 lamp[7];
 vec3 room(vec3 d){
   vec3 c=mix(vec3(.012,.05,.062),vec3(.30,.225,.125),smoothstep(-.25,.06,d.y));
   return mix(c,vec3(.02,.03,.036),smoothstep(.25,.95,d.y));
@@ -53,8 +53,8 @@ void main(){
     float rim=pow(1.-abs(dot(n,v)),2.6);
     vec3 c=vec3(.16,.38,.42)*rim*(.5+bright)+vec3(.012,.035,.04)*(1.+3.*bright);
     vec3 r=reflect(-v,n);
-    for(int i=0;i<5;i++)c+=vec3(.8,.95,1.)*exp(-dot(normalize(lamp[i]-at)-r,normalize(lamp[i]-at)-r)*320.)*house*1.3;
-    color=vec4(c*(mirror>0.?.3:1.),0.);
+    for(int i=0;i<7;i++)c+=vec3(.8,.95,1.)*exp(-dot(normalize(lamp[i]-at)-r,normalize(lamp[i]-at)-r)*320.)*house*1.3;
+    color=vec4(c,.68-.3*rim);
     return;
   }
   vec3 base=kind==10?vec3(.46,.49,.51):vec3(.03,.034,.037);
@@ -63,7 +63,7 @@ void main(){
   vec3 gleam=room(reflect(-v,n))*(.3+.7*house);
   float edge=pow(1.-max(0.,dot(n,v)),4.);
   vec3 spec=vec3(0.);
-  for(int i=0;i<5;i++){
+  for(int i=0;i<7;i++){
     vec3 l=lamp[i]-at;
     float d2=dot(l,l);
     l*=inversesqrt(d2);
@@ -131,6 +131,8 @@ void main(){
   ]);
   const glass=lathe([[4,arc(.2,Math.PI,26)]],40);
 
+  gl.useProgram(program);
+  gl.uniform3fv(gl.getUniformLocation(program,'lamp[0]'),lamps);
   return ({eye,look,zoom,level,t,house,beam,globes})=>{
     gl.useProgram(program);
     gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.look,look);
@@ -145,7 +147,7 @@ void main(){
       gl.uniform1f(u.mirror,mirror);
       for(const g of globes){gl.uniform3fv(u.shift,g.at);gl.drawElements(gl.TRIANGLES,fittings.count,gl.UNSIGNED_SHORT,0)}
     }
-    gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
+    gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1i(u.globe,2);gl.bindVertexArray(glass.vao);
     for(const g of globes){gl.uniform1f(u.bright,g.bright);gl.uniform3fv(u.shift,g.at);gl.drawElements(gl.TRIANGLES,glass.count,gl.UNSIGNED_SHORT,0)}
     gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);

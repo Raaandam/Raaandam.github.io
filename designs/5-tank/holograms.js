@@ -142,7 +142,7 @@ uniform vec3 eye, look, centre, source, wall;
 uniform vec4 turn;                    // spin, lean, roll, metres per unit
 uniform vec2 screen;                  // height in pixels, width over height
 uniform float zoom, time, spread, gain, level, mirror;
-uniform int kind;                     // 0 object, 1 particle track, 2 light cone
+uniform int kind;                     // 0 object, 1 particle track, 2 light cone, 3 particle shower
 out vec3 tint;
 // Where a ray of the light cone meets the wall. The shader for the tank lights the same circle.
 vec3 landing(float turnTo,float slope){
@@ -182,6 +182,25 @@ void main(){
     p=mix(source,centre,at.x*head)+(vec3(at.y,at.z,r)-.5)*.1*turn.w;
     glow*=exp(-max(0.,time-.35)*3.2)*(.35+1.4*smoothstep(.75,1.,at.x));
     size=(.05+.05*r)*min(1.,turn.w*2.);
+  }else if(kind==3){
+    // Secondary tracks split off the primary path, then branch again.
+    float branch=floor(at.y*18.);
+    float split=.04+.42*fract(branch*.618);
+    float angle=branch*2.4;
+    float end=.58+.42*fract(branch*.381+.2);
+    float u=at.x*end;
+    float fork=floor(at.z*4.);
+    float a=angle+fork*1.57;
+    vec3 axis=centre-source;
+    vec3 side=normalize(cross(axis,vec3(0.,1.,0.)));
+    vec3 up=normalize(cross(side,axis));
+    vec2 offset=vec2(cos(angle),sin(angle))*(u-split)*step(split,u)*(.16+.32*fract(branch*.71));
+    offset+=vec2(cos(a),sin(a))*max(0.,u-split-.16)*.23;
+    p=source+axis*u+length(axis)*(side*offset.x+up*offset.y);
+    p+=vec3(sin(r*91.),cos(r*57.),sin(r*33.))*.05*r*r*r;
+    float age=time-u*1.15;
+    glow*=step(0.,age)*exp(-age*1.9)*(.25+1.5*r*r)*(.18+.82*smoothstep(.05,.45,u));
+    size=.017+.032*r*r;
   }else{
     float k=clamp(time/.5,0.,1.);
     vec3 rim=landing(at.x*6.2832,.85+.06*at.y);
@@ -203,6 +222,7 @@ void main(){
   gl_PointSize=clamp(px*2.2,1.6,14.);
   glow*=min(1.,px*2.2/1.6);
   tint=mix(vec3(.2,.86,1.),vec3(.8,1.,1.),step(.4,r))*glow;
+  if(kind==3)tint=vec3(.08+.25*r,.56+.32*r,1.4)*glow;
 }`],[gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;
 in vec3 tint;

@@ -13,8 +13,8 @@ body.static #stage{touch-action:auto}
 #project{touch-action:pan-y}
 #tank{cursor:grab}
 #tank:active{cursor:grabbing}
-#shading,header,footer,#intro,#menu,#links,#project{pointer-events:none}
-#shading{background:linear-gradient(90deg,rgba(2,9,12,.95),rgba(2,9,12,.80) 25%,rgba(2,9,12,.45) 40%,rgba(2,9,12,.015) 58%,transparent),linear-gradient(0deg,rgba(0,7,9,.82),transparent 17%,transparent 83%,rgba(1,6,8,.65));transition:opacity .55s}
+#shading,header,footer,#intro,#links,#project{pointer-events:none}
+#shading{background:radial-gradient(ellipse 52% 44% at 0% 56%,#02090cf5 20%,#02090cd9 56%,transparent),linear-gradient(0deg,rgba(0,7,9,.82),transparent 17%,transparent 83%,rgba(1,6,8,.65));transition:opacity .55s}
 body[data-mode=free] #shading{background:linear-gradient(0deg,#020a0db3,transparent 20%,transparent 80%,#020a0d99)}
 header,footer{position:absolute;left:var(--margin);right:var(--margin);display:flex;align-items:center;justify-content:space-between;user-select:none}
 header{top:max(var(--edge),env(safe-area-inset-top));font-size:15px;letter-spacing:-.03em}
@@ -42,7 +42,7 @@ footer{bottom:max(var(--edge),env(safe-area-inset-bottom));font-size:14px;letter
 #ride.up svg{transform:rotate(180deg)}
 #ride:hover{background:#123333}
 #gauge{position:absolute;right:var(--margin);top:50%;transform:translateY(-50%);pointer-events:none;filter:drop-shadow(0 1px 3px #000) drop-shadow(0 0 8px #0009)}
-#elevation{writing-mode:vertical-lr;direction:rtl;position:absolute;right:-14px;top:-8px;width:116px;height:calc(100% + 16px);margin:0;opacity:0;pointer-events:auto;cursor:ns-resize;touch-action:none}
+#elevation{writing-mode:vertical-lr;direction:rtl;position:absolute;right:-14px;top:-8px;width:70px;height:calc(100% + 16px);margin:0;opacity:0;pointer-events:auto;cursor:ns-resize;touch-action:none}
 #gauge:has(input:focus-visible) #ruler{outline:2px solid var(--accent);outline-offset:7px}
 #gauge:has(input:hover) #pointer{width:34px}
 #ruler{position:relative;width:18px;height:min(35vh,360px);background:repeating-linear-gradient(to bottom,#fff9 0 1px,transparent 1px 5%) right/6px 100% no-repeat,repeating-linear-gradient(to bottom,#fffb 0 1px,transparent 1px 25%);border-bottom:1px solid #fffb}
@@ -50,29 +50,21 @@ footer{bottom:max(var(--edge),env(safe-area-inset-bottom));font-size:14px;letter
 #height{position:absolute;right:36px;padding:4px 8px;border-radius:5px;background:#041117ce;color:#e1fffa;white-space:nowrap;font:13px Consolas,monospace;text-shadow:0 1px 3px #000}
 .round{width:46px;border:1px solid #ffffff5c;background:#0a141984;backdrop-filter:blur(12px);border-radius:40px;height:46px}
 .round:hover{background:#ffffff25;border-color:white}
-#intro{position:absolute;left:calc(var(--margin) * 1.46);top:50%;transform:translateY(-50%);max-width:46vw;transition:opacity .5s}
-body:not([data-mode=home]) :is(#intro,#tips),body[data-mode=home] #back,body:is([data-mode=crew],[data-mode=event]) :is(#gauge,#ride){opacity:0;visibility:hidden}
+#intro{position:absolute;left:calc(var(--margin) * 1.46);top:56%;transform:translateY(-50%);max-width:46vw;transition:opacity .5s}
+body:not([data-mode=home]) :is(#intro,#tips),body[data-mode=home] #back,body[data-mode=event] :is(#gauge,#ride){opacity:0;visibility:hidden}
 #tips{transition:opacity .4s}
 body:not([data-mode=home]) #tips{position:absolute}
 body[data-mode=home] #back{position:absolute}
-body[data-mode=crew] #shading{background:linear-gradient(0deg,#020a0dcc,transparent 24%,transparent 86%,#020a0d88)}
 body[data-mode=event] #shading{background:linear-gradient(90deg,#02090ce6,#02090cb3 24%,#02090c55 42%,transparent 58%),linear-gradient(0deg,#020a0daa,transparent 18%)}
 #back{height:44px;gap:12px;text-shadow:0 1px 4px #000,0 0 12px #000}
 #back:hover{color:var(--accent)}
 #note{position:absolute;right:var(--margin);bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 60px);margin:0;max-width:300px;padding:12px 16px;border-radius:12px;background:#06191ff2;border:1px solid #96f4e45c;font-size:14px;line-height:1.4;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s}
 #note.show{opacity:1;visibility:visible}
-/* Clear buttons lie over the boat and the two glass globes. */
-#hail,#links a{pointer-events:auto;position:absolute;left:0;top:0;border-radius:30px;visibility:hidden;transition:none}
-#hail.on,#links a.on{visibility:visible}
-#links a{border-radius:50%;align-items:flex-end}
-#links span{position:absolute;top:100%;padding-top:10px;font-size:15px;font-weight:560;opacity:0;transition:opacity .2s;text-shadow:0 0 5px #000,0 0 14px #000}
-#links a:is(:hover,:focus-visible) span{opacity:1}
-@media(pointer:coarse){#links span{opacity:1}}
-#menu>*{position:absolute;left:0;top:0;align-items:flex-end;justify-content:center;transition:none;visibility:hidden;opacity:0;border-radius:14px}
-#menu.show>*{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .5s}
-#menu span{position:absolute;top:100%;font-size:clamp(14px,1.18vw,21px);font-weight:560;letter-spacing:-.025em;white-space:nowrap;text-shadow:0 0 4px #001015,0 0 12px #001015,0 0 20px #001015}
-#menu>:is(:hover,:focus-visible){color:var(--accent)}
-#menu>:focus-visible{outline-width:2px;outline-offset:2px}
+#links>*{position:absolute;left:0;top:0;border-radius:50%;visibility:hidden;transition:none}
+#links>.on{visibility:visible;pointer-events:auto}
+#links span{position:absolute;top:100%;width:max-content;max-width:12vw;text-align:center;line-height:1.15;padding-top:4px;font-size:clamp(12px,1.05vw,17px);font-weight:560;text-shadow:0 1px 4px #000,0 0 10px #001015,0 0 16px #001015}
+#links>:is(:hover,:focus-visible){color:var(--accent)}
+body[data-mode=free] #links>:not(:hover,:focus-visible) span{opacity:0}
 #project{position:absolute;left:calc(var(--margin) * 1.46);top:50%;width:min(36vw,580px);max-height:72vh;overflow:auto;scrollbar-width:none;transform:translateY(-50%);opacity:0;visibility:hidden}
 #project.show{opacity:1;visibility:visible;pointer-events:auto;overscroll-behavior:contain;transition:opacity .8s}
 #project a{pointer-events:auto}
@@ -84,7 +76,7 @@ h2 a:is(:hover,:focus-visible){color:var(--accent);text-decoration:underline;tex
 /* Without WebGL the projects become an ordinary list. */
 body.static{overflow:auto}
 body.static #stage{position:relative;height:auto;min-height:100%;overflow:visible;background:linear-gradient(#050a0dd0,#050a0df2 90vh),center top/cover no-repeat url(detector.webp) #050a0d;padding:16vh var(--margin) 10vh}
-.static :is(#tank,#shading,#tools,#gauge,#hail,#links,#menu,#project,#note,footer){display:none!important}
+.static :is(#tank,#shading,#tools,#gauge,#links,#project,#note,footer){display:none!important}
 .static #intro{position:static;transform:none;max-width:none}
 .static #intro p{max-width:34em}
 .static #list{display:grid;gap:48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:12vh}
@@ -101,14 +93,14 @@ body.static #stage{position:relative;height:auto;min-height:100%;overflow:visibl
   #project h2{font-size:min(10.6vw,6.4vh)}
   #project p{font-size:clamp(14px,4vw,19px);margin-top:1.6vh;line-height:1.42}
   #project .primary{height:46px}
-  #menu span{font-size:clamp(12px,3.5vw,17px)}
+  #links span{font-size:clamp(11px,3vw,15px);max-width:23vw}
   #tips{gap:0;font-size:13px}
   #tips>span:first-child,#tips>span:last-child,#tips b{display:none}
   #tips svg{margin-right:6px}
   .round{width:44px;height:44px}
   #ride{height:44px;font-size:13px;padding:0 12px;gap:6px}
   #tools{gap:6px;margin-left:auto}
-  #gauge{top:28%;right:4vw}
+  #gauge{top:50%;right:4vw}
   #ruler{height:19vh;width:12px}
   #elevation{width:60px}
   #pointer{width:17px}
@@ -123,6 +115,6 @@ body.static #stage{position:relative;height:auto;min-height:100%;overflow:visibl
   #project h2{font-size:min(5vw,11vh)}
   #project .primary{height:40px;font-size:14px}
   #ride,.round{height:40px;font-size:13px}.round{width:40px}
-  #menu span{font-size:12px}
+  #links span{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
