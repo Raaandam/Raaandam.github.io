@@ -3,7 +3,7 @@
   const projects = [
     {
       id:"fourth-chair", name:"The Fourth Chair", kind:"First-person mystery", angle:.59, y:6.34,
-      text:"Dad has died. You have until Monday to list everything he owned. Why are there four chairs at the table? In this browser game, you step inside old family videos, change what happened and come back to a different house."
+      text:"In this browser game, you step inside old family videos, change what happened and come back to a different house."
     },
     {
       id:"muons", name:"Muons in water", kind:"Particle physics", angle:1.17, y:1.41,
