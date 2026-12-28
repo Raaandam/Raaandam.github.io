@@ -36,9 +36,9 @@
   }
   start();
 
-  let mode, active=-1, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0, startedAt=0;
+  let mode, active=-1, orbit=0, orbitGoal=0, tilt=0, cam, move, drag, frameId=0, last=0, startedAt=0;
   // How high the visitor is, from 0 at the water to 1 overhead. The camera eases towards the goal.
-  let rise=0, riseGoal=0, lift=0, liftGoal=0, spin=0, pushed=0;
+  let rise=0, riseGoal=0, lift=0, liftGoal=0, spin=0;
   let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, focusOn=-1, eventAt=-99, told=false, house=1, beam=0;
   let hoist=0, quality=1, pace=.033, checked=0;
 
@@ -123,12 +123,12 @@
     $('back').lastChild.textContent=mode==='event'?'Back to the crew':'Home';
   }
   function home(){
-    orbit=tilt=rise=riseGoal=0;active=-1;
+    orbit=orbitGoal=tilt=rise=riseGoal=0;active=-1;
     setMode('home');fly(mode==='crew'?1.2:1.5);
   }
   function crew(){
     const from=active;
-    active=-1;orbit=tilt=rise=riseGoal=0;
+    active=-1;orbit=orbitGoal=tilt=rise=riseGoal=0;
     setMode('crew');
     menuAt=seconds()+(from<0?1.05:.55);
     fly(from<0?1.75:1.3);
@@ -150,14 +150,15 @@
     if(mode==='home')setMode('free');
     wake();
   }
-  function climb(by){
+  function turn(by){
     if(move)return;
+    if(mode==='event'){spin+=by;return wake()}
+    if(mode==='crew'){orbitGoal=clamp(orbitGoal+by*.4,small()?-.03:-.5,small()?.03:.5);return wake()}
+    orbitGoal+=by;free();
+  }
+  function climb(by){
+    if(move||mode==='crew')return;
     if(mode==='event'){liftGoal=clamp(liftGoal+by,0,1);return wake()}
-    // Scrolling down at the water brings you to the crew. Scrolling up takes you away again.
-    const end=mode==='crew'?by>0:by<0&&riseGoal===0&&rise<.05;
-    pushed=end?pushed+abs(by):0;
-    if(pushed>.12){pushed=0;return mode==='crew'?home():crew()}
-    if(mode==='crew'||end)return;
     riseGoal=clamp(riseGoal+by,0,1);free();
   }
   function ride(){
@@ -249,7 +250,7 @@
     updateCam(t);
     const ease=still?1:1-exp(-dt*7);
     if(!move){
-      rise+=(riseGoal-rise)*ease;lift+=(liftGoal-lift)*ease;
+      rise+=(riseGoal-rise)*ease;lift+=(liftGoal-lift)*ease;orbit+=(orbitGoal-orbit)*ease;
       cam=pose();
     }
     const lit=el=>el.matches(':hover,:focus-visible')?1:0;
@@ -324,7 +325,7 @@
       const i=items.findIndex(it=>it.tag===document.activeElement);
       items[(i+step+items.length)%items.length].tag.focus();
     }else if(mode==='event')detect(active+step);
-    else crew();
+    else turn(step*.22);
   });
   for(const type of ['mouseover','mouseout','focusin','focusout'])$('stage').addEventListener(type,wake);
   // A drag may start on the boat, a globe or a menu item. Only a press that stays put counts as a click there.
@@ -345,15 +346,13 @@
     const turn=dx*2.5/innerHeight, touch=e.pointerType!=='mouse';
     if(mode==='event'){spin=drag.spin-turn;liftGoal=clamp(drag.lift+dy/innerHeight,0,1)}
     else if(mode==='crew'){
-      orbit=clamp(drag.orbit-turn*.4,small()?-.03:-.5,small()?.03:.5);tilt=clamp(drag.tilt+dy*.4/innerHeight,-.12,.4);
+      orbit=orbitGoal=clamp(drag.orbit-turn*.4,small()?-.03:-.5,small()?.03:.5);tilt=clamp(drag.tilt+dy*.4/innerHeight,-.12,.4);
       if(touch&&dy>innerHeight*.16){drag=null;home()}
     }else{
-      orbit=drag.orbit-turn;
+      orbit=orbitGoal=drag.orbit-turn;
       // A finger moves you up and down like a page. A mouse tilts the view.
-      if(touch){
-        riseGoal=clamp(drag.rise+dy/innerHeight*1.3,0,1);
-        if(drag.rise===0&&dy<-innerHeight*.16&&abs(dx)<abs(dy)){drag=null;crew()}
-      }else tilt=clamp(drag.tilt+dy*cam.zoom/innerHeight,-1.1,1.1);
+      if(touch)riseGoal=clamp(drag.rise+dy/innerHeight*1.3,0,1);
+      else tilt=clamp(drag.tilt+dy*cam.zoom/innerHeight,-1.1,1.1);
     }
     wake();
   };
@@ -372,7 +371,9 @@
     const text=$('project');
     if(text.contains(e.target)&&text.scrollHeight>text.clientHeight+2)return;
     e.preventDefault();
-    climb(-e.deltaY*(e.deltaMode===1?.034:.00105));
+    const scale=e.deltaMode===1?32:1;
+    if(e.deltaX)turn(e.deltaX*scale*.0025);
+    if(e.deltaY)climb(-e.deltaY*scale*.00105);
   },{passive:false});
   addEventListener('resize',()=>{quality=1;move=null;hang();cam=pose();wake()});
   document.addEventListener('visibilitychange',wake);
