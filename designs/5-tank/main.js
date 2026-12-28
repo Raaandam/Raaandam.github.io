@@ -13,10 +13,18 @@
   const items=[...document.querySelectorAll('#list article')].map((el,i)=>{
     const tag=document.createElement('button');
     tag.innerHTML='<span></span>';
-    tag.firstChild.textContent=el.querySelector('h2').textContent;
+    const heading=el.querySelector('h2');
+    tag.firstChild.textContent=heading.textContent;
+    const link=el.querySelector('a.primary');
+    if(link){
+      const title=document.createElement('a');
+      title.href=link.href;
+      title.textContent=heading.textContent;
+      heading.replaceChildren(title);
+    }
     tag.onclick=()=>detect(i);
     $('menu').append(tag);
-    return {el,tag,glow:0};
+    return {el,tag,link,glow:0};
   });
   // GitHub and LinkedIn sit in glass globes on cables, like the light sources lowered into real detectors.
   const globes=[...document.querySelectorAll('#list>p a')].map((el,i)=>{
@@ -25,6 +33,9 @@
     $('links').append(tag);
     return {tag,shape:5+i,at:[0,0,0],bright:0};
   });
+
+  const hologramLink=document.createElement('a');
+  $('links').append(hologramLink);
 
   const tank=$('tank');
   let draw,light,bodies;
@@ -58,6 +69,8 @@
   const beside=()=>aim([8.7,-5.5,4.5],[boat[0],small()?-3.6:-4.35,boat[2]],small()?1.75:clamp(1.8/(innerWidth/innerHeight),1.05,1.4));
   // Across the tank, as far from the crew as the wall allows.
   const colossus=[4.2,.3,6.2], impact=point(-.12,2.4);
+  const muonCentre=[colossus[0],colossus[1]+1.1,colossus[2]];
+  const linkSizes=[[8,12],[10,12],[8,12],[13,6],[12,8]];
   const across=()=>aim([13.3-lift*1.5,-3.4+lift*17,-9+lift*1.5],colossus,small()?1.95:clamp(2.35/(innerWidth/innerHeight),1.25,1.75),small()?0:.19,small()?.2:0);
   function pose(){
     if(mode==='crew'){const c=beside();return {...c,yaw:c.yaw+orbit,pitch:c.pitch+tilt}}
@@ -120,6 +133,8 @@
     $('menu').inert=mode!=='crew';
     $('project').inert=mode!=='event';
     $('project').classList.remove('show');
+    hologramLink.classList.remove('on');
+    hologramLink.removeAttribute('href');
     $('back').lastChild.textContent=mode==='event'?'Back to the crew':'Home';
   }
   function home(){
@@ -139,6 +154,11 @@
     const again=mode==='event';
     active=(i+5)%5;lift=liftGoal=spin=0;
     setMode('event');
+    const {tag,link}=items[active];
+    if(link){
+      hologramLink.href=link.href;
+      hologramLink.setAttribute('aria-label',tag.textContent+' · '+link.textContent);
+    }
     eventAt=seconds()+(again?-1:.12);told=false;
     $('project').replaceChildren(...[...items[active].el.children].map(n=>n.cloneNode(true)));
     $('project').scrollTop=0;
@@ -202,20 +222,23 @@
       const vertex=impact.map((n,i)=>i===1?n:n*(1-9/radius));
       if(age>.95&&age<3)list.push({kind:1,source:[vertex[0]*-1.1+3,-4.5,vertex[2]-9],centre:vertex,size:.5,time:age-.95,gain:.8});
       if(age>1.3&&age<2.2)list.push({kind:2,centre:vertex,wall:impact,spread:9,time:age-1.3,gain:1});
-      if(age>2)list.push({shape:active,centre:[colossus[0],colossus[1]+(active===1?1.1:0),colossus[2]],size:5.7,wall:impact,spread:9,time:age-2,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:spin+sin((still?0:t-eventAt)*.45)*.3,reflect:true});
+      if(age>2)list.push({shape:active,centre:active===1?muonCentre:colossus,size:5.7,wall:impact,spread:9,time:age-2,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:spin+sin((still?0:t-eventAt)*.45)*.3,reflect:true});
     }
     for(const g of globes)list.push({shape:g.shape,centre:g.at,size:.335,source:g.at,time:99,gain:1.25+.8*g.bright,sway:still?0:sin(t*.5+g.shape*2)*.2});
     return list;
   }
   function overlay(){
     const near=!move&&(mode==='home'||mode==='free');
-    const cover=(el,at,wide,tall)=>{
-      const p=project(at),on=near&&p.depth>0&&p.x>0&&p.x<innerWidth&&p.y>0&&p.y<innerHeight;
+    const cover=(el,at,wide,tall,visible=near)=>{
+      const p=project(at),on=visible&&p.depth>0&&p.x>0&&p.x<innerWidth&&p.y>0&&p.y<innerHeight;
       el.classList.toggle('on',on);el.inert=!on;
       if(on){el.style.width=max(48,p.scale*wide)+'px';el.style.height=max(48,p.scale*tall)+'px';el.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`}
     };
     cover($('hail'),[boat[0],water+.7,boat[2]],3.8,2.4);
     globes.forEach(g=>cover(g.tag,g.at,1.05,1.05));
+    if(hologramLink.hasAttribute('href')){
+      cover(hologramLink,colossus,...linkSizes[active],$('project').classList.contains('show'));
+    }
     $('ride').querySelector('span').textContent=riseGoal>.5?'Water level':'Overhead';
     $('ride').classList.toggle('up',riseGoal<=.5);
     if(mode==='crew'){

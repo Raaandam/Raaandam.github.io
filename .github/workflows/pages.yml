@@ -24,10 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble site
         run: |
-          mkdir -p _site/assets
+          mkdir -p _site
           cp designs/5-tank/* _site/
-          cp designs/assets/fourth-chair.html _site/assets/fourth-chair.html
-          sed -i 's|\.\./assets/fourth-chair\.html|assets/fourth-chair.html|g' _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
