@@ -79,7 +79,7 @@ uniform highp sampler2D boat;
 uniform int count;
 uniform float level;
 const vec2 mooring=vec2(2.4,11.9);
-const float R = 16.9, H = 17.9, PI = 3.14159265;
+const float R = 16.9, H = 17.9, TOP = 120., PI = 3.14159265;
 const float pitch = .704, da = 6.28318531/150.;
 const vec3 cyan = vec3(.04,.8,1.2);
 const vec3 lamp[5] = vec3[5](
@@ -101,9 +101,11 @@ float distWall(vec3 o,vec3 d,float r){
   float b = dot(o.xz,d.xz), a = max(.00001,dot(d.xz,d.xz));
   return (sqrt(max(0.,b*b+a*(r*r-dot(o.xz,o.xz))))-b)/a;
 }
+// The wall has a floor but no roof. It rises until the light gives out.
 float cap(vec3 o,vec3 d,float h){
-  return (h-sign(d.y)*o.y)/max(.00001,abs(d.y));
+  return d.y>0. ? (TOP-o.y)/max(.00001,d.y) : (h+o.y)/max(.00001,-d.y);
 }
+float lit(float y){return exp(-sq(max(0.,y-6.)/17.));}
 vec2 grid(vec3 p, bool roof){
   return roof ? p.xz/pitch : vec2(atan(p.x,p.z)/da,p.y/pitch);
 }
@@ -123,7 +125,7 @@ float lights(vec3 c,vec3 n){
 float pulse(vec3 c){
   if(age<0. || age>6. || strength<.01) return 0.;
   // Project the Cherenkov cone onto the curved wall, then slow down the arrival times.
-  vec3 axis = abs(target.y)>17.88 ? vec3(0.,sign(target.y),0.) : normalize(vec3(target.x,0.,target.z));
+  vec3 axis = target.y< -17.88 ? vec3(0.,-1.,0.) : normalize(vec3(target.x,0.,target.z));
   vec3 path = c-target+3.36*axis;
   float along = dot(path,axis);
   if(along<=0.)return 0.;
@@ -148,13 +150,14 @@ vec3 reflected(vec3 p,vec3 d,float blur){
     float k = dot(l-d,l-d);
     col += vec3(.9,.99,1.)*(.005/(k+.003)+2.3*exp(-k/(.0009+.011*blur)));
   }
-  return col;
+  return col*(.12+.88*lit(q.y));
 }
 // Each tube has an outer acrylic dome, a recessed photocathode and a mounting flange.
 vec3 tubes(vec3 o,vec3 d,out float depth){
   float w = distWall(o,d,R), h = cap(o,d,H);
   depth = min(w,h);
   bool roof = h<w;
+  if(roof && d.y>0.) return vec3(.0012,.0026,.0036);
   vec3 p = o+depth*d;
   float side = sign(p.y);
   vec2 uv = grid(p,roof);
@@ -189,7 +192,7 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
     vec3 off = v-d*along;
     float disc = .284*.284-dot(off,off);
     float k = along-sqrt(max(0.,disc));
-    if(disc>0. && k<best && k<depth+.008 && abs(b.y)<=H && dot(b.xz,b.xz)<R*R+.05){
+    if(disc>0. && k<best && k<depth+.008 && b.y>=-H && dot(b.xz,b.xz)<R*R+.05){
       best = k;
       hit = b;
       n = axis;
@@ -242,7 +245,8 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
   }
   col += pulse(p)*cyan*.26;
   float fog = 1.-exp(-depth*.009);
-  return mix(col,vec3(.044,.114,.151),fog);
+  float high = lit(o.y+depth*d.y);
+  return mix(col*high,vec3(.044,.114,.151)*(.03+.97*high),fog);
 }
 vec3 scene(vec3 o,vec3 d){
   float depth;
@@ -258,7 +262,7 @@ vec3 scene(vec3 o,vec3 d){
     float wire = length(v.xz-wireT*d.xz);
     float aa = max(.002,wireT*zoom/resolution.y);
     if(y>0. && wireT<depth && wireT>0.){
-      col = mix(col,vec3(.026,.035,.04),1.-smoothstep(.01,.016+aa,wire));
+      col = mix(col,vec3(.026,.035,.04),(1.-smoothstep(.01,.016+aa,wire))*lit(o.y+wireT*d.y));
       if(wire<.075 && y<.58) col = vec3(.17,.18,.19);
       if(wire<.22 && y<.23) col=vec3(.09,.11,.13);
     }

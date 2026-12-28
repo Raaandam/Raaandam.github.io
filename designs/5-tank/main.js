@@ -116,7 +116,7 @@
     const a=dx*dx+dz*dz, b=ox*dx+oz*dz;
     const wall=(-b+Math.sqrt(b*b+a*(radius*radius-ox*ox-oz*oz)))/Math.max(.00001,a);
     const at=(oy-water)/Math.max(.00001,-dy);
-    const roof=wall<at?(17.9-oy)/Math.max(.00001,dy):at+(17.9-water)/-dy;
+    const roof=wall<at?(120-oy)/Math.max(.00001,dy):at+(17.9-water)/-dy;
     const k=Math.min(wall,roof);
     target=[ox+k*dx,water+Math.abs(oy+k*dy-water),oz+k*dz];
     sent=seconds();wake();
