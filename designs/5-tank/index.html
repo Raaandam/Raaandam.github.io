@@ -4,27 +4,45 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#070e10">
-  <meta name="description" content="Mayank Sharma studies physics and mechanical engineering at BITS Pilani. Find his software and physics projects in the wall of an interactive neutrino detector.">
+  <meta name="description" content="Mayank Sharma studies physics and mechanical engineering at BITS Pilani. Explore his software and physics projects inside an interactive neutrino detector.">
   <title>Mayank Sharma</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="detector.js"></script>
-  <script defer src="signs.js"></script>
+  <script defer src="signals.js"></script>
   <script defer src="main.js"></script>
 </head>
 <body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="exit" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="out" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></symbol>
+    <symbol id="grid" viewBox="0 0 20 20"><g fill="currentColor" stroke="none">
+      <rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/>
+      <rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/>
+    </g></symbol>
+  </svg>
   <main id="stage">
-    <canvas id="tank" aria-label="A view inside a water Cherenkov detector. Drag to turn, or use the left and right arrow keys to move between signals in the wall."></canvas>
+    <canvas id="tank" aria-label="A 360 degree view inside a water Cherenkov detector. Drag to turn. Select Water level to descend or use the arrow keys to browse projects."></canvas>
     <div id="shading"></div>
-    <a id="github" class="mark" href="https://github.com/Raaandam" target="_blank" rel="noopener"><span>GitHub</span></a>
-    <a id="linkedin" class="mark" href="https://www.linkedin.com/in/mayank-sharma-278821403/" target="_blank" rel="noopener"><span>LinkedIn</span></a>
-    <section id="intro">
-      <h1>Mayank<br>Sharma<span>.</span></h1>
-      <p>I study physics and mechanical engineering at BITS Pilani. I enjoy figuring out how things work and writing software to build what I need.</p>
-      <p id="hint"><i></i><span>Five things I've made are hidden in this wall. Drag to look around until the sensors light up.</span></p>
-    </section>
-    <div id="caption" aria-live="polite"></div>
+    <canvas id="signal" aria-hidden="true"></canvas>
+    <div id="copy">
+      <section id="intro">
+        <h1>Mayank<br>Sharma<span>.</span></h1>
+        <p>I study physics and mechanical engineering at BITS Pilani. I enjoy figuring out how things work and writing software to build what I need.</p>
+        <button id="explore" class="primary">Explore projects <svg><use href="#arr"/></svg></button>
+      </section>
+      <article id="project" hidden aria-live="polite">
+        <div class="meta"><i></i><span id="kind"></span></div>
+        <h2 id="title"></h2>
+        <p id="story"></p>
+        <a id="play" class="primary" href="../assets/fourth-chair.html" target="_blank" rel="noopener">Play the game <svg><use href="#out"/></svg></a>
+        <div class="step">
+          <button id="all"><svg class="back"><use href="#arr"/></svg>All projects</button>
+        </div>
+      </article>
+    </div>
     <header>
-      <button id="home" aria-label="Mayank Sharma, back to the start">
+      <button id="home" aria-label="Mayank Sharma, home">
         <svg viewBox="0 0 64 52" fill="none">
           <g transform="rotate(-32 32 26)" stroke-width="2.1">
             <ellipse cx="32" cy="26" rx="32" ry="11"/>
@@ -32,26 +50,33 @@
           </g><circle cx="32" cy="26" r="4.8" fill="var(--accent)" stroke="none"/>
         </svg>
       </button>
+      <nav aria-label="Links">
+        <a href="https://github.com/Raaandam" target="_blank" rel="noopener">GitHub <svg><use href="#out"/></svg></a>
+        <a href="https://www.linkedin.com/in/mayank-sharma-278821403/" target="_blank" rel="noopener">LinkedIn <svg><use href="#out"/></svg></a>
+        <button id="index"><svg><use href="#grid"/></svg><span>Projects</span></button>
+      </nav>
+    </header>
+    <footer>
+      <div id="tips">
+        <span><svg viewBox="0 0 24 24"><path d="M8 6Q3 7 2 12q1 5 10 5t10-5q-1-5-8-6m2-3-3 3 3 3M8 14l3 3-3 3"/></svg>Drag to look around</span>
+        <b></b>
+        <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="11 3.14"/></svg><span class="click">Click</span><span class="tap">Tap</span> to pulse</span>
+      </div>
+      <button id="return" hidden><svg class="back"><use href="#arr"/></svg><span>Home</span></button>
       <div id="tools">
         <button id="ride"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 20q2-2 4.5 0t4.5 0 4.5 0 4.5 0"/></svg><span>Water level</span></button>
         <button id="fullscreen" class="round" aria-label="Enter fullscreen" title="Fullscreen">
           <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
         </button>
       </div>
-    </header>
+    </footer>
     <div id="gauge">
       <input id="elevation" type="range" aria-label="Height above water in metres" aria-orientation="vertical" min="1.3" max="19.4" value="19.4" step="0.1">
       <div id="ruler"><div id="pointer"><span id="height"></span></div></div>
     </div>
-    <footer><div id="trace" role="group" aria-label="Signals around the wall"><b></b></div><span id="count" aria-live="polite"></span></footer>
-    <!-- The page reads its project text from here. Browsers without WebGL show it as a list. -->
-    <section id="list">
-      <article data-art="chair"><h2>The Fourth Chair</h2><p>In this browser game, you step inside old family videos, change what happened and come back to a different house.</p><p><a href="../assets/fourth-chair.html" target="_blank" rel="noopener">Play the game</a></p></article>
-      <article data-art="muon"><h2>Muons in water</h2><p>I used Geant4 to simulate cosmic-ray muons passing through water and track the particles they produced.</p></article>
-      <article data-art="knight"><h2>Talficer Chess Club</h2><p>I built a chess opponent for practicing specific positions. Choose a theme like an isolated pawn, and your opponent steers the game toward it. You get to play out the whole game.</p></article>
-      <article data-art="barbell"><h2>LiftLog</h2><p>I built an offline workout journal for Android. You can plan a training cycle, log a set from your home screen and check what you lifted last time. Everything stays on your phone.</p></article>
-      <article data-art="book"><h2>Booklog</h2><p>I built a reading notebook that keeps your notes beside the page or chapter they belong to. You can pick up a novel where you left off or revisit a question you wrote in the middle of a textbook.</p></article>
-      <article data-art="links"><h2>Outside the tank</h2><p>My code is on <a href="https://github.com/Raaandam" target="_blank" rel="noopener">GitHub</a>. My work history is on <a href="https://www.linkedin.com/in/mayank-sharma-278821403/" target="_blank" rel="noopener">LinkedIn</a>.</p></article>
+    <section id="catalog" hidden aria-label="Projects">
+      <h2>Projects</h2>
+      <div id="rows"></div>
     </section>
   </main>
 </body>

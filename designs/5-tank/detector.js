@@ -52,7 +52,7 @@ function inspectionBoat(){
   return new Float32Array(parts);
 }
 
-function detector(canvas,wall) {
+function detector(canvas) {
   const gl = canvas.getContext('webgl2', {alpha:false, antialias:false});
   if (!gl) return null;
   const program = gl.createProgram();
@@ -78,12 +78,8 @@ uniform vec3 target;
 uniform highp sampler2D boat;
 uniform int count;
 uniform float level;
-uniform highp sampler2D signs;   // one texel per wall sensor: brightness, signal number
-uniform float reveal[6];         // how far each signal has formed
-uniform vec3 probe;              // where the visitor's torch meets the wall
-uniform float torch, house;      // torch strength, work light strength
 const vec2 mooring=vec2(2.4,11.9);
-const float R = 16.9, H = 17.9, TOP = 120., PI = 3.14159265;
+const float R = 16.9, H = 17.9, PI = 3.14159265;
 const float pitch = .704, da = 6.28318531/150.;
 const vec3 cyan = vec3(.04,.8,1.2);
 const vec3 lamp[5] = vec3[5](
@@ -105,11 +101,9 @@ float distWall(vec3 o,vec3 d,float r){
   float b = dot(o.xz,d.xz), a = max(.00001,dot(d.xz,d.xz));
   return (sqrt(max(0.,b*b+a*(r*r-dot(o.xz,o.xz))))-b)/a;
 }
-// The wall has a floor but no roof. It rises until the light gives out.
 float cap(vec3 o,vec3 d,float h){
-  return d.y>0. ? (TOP-o.y)/max(.00001,d.y) : (h+o.y)/max(.00001,-d.y);
+  return (h-sign(d.y)*o.y)/max(.00001,abs(d.y));
 }
-float lit(float y){return exp(-sq(max(0.,y-6.)/17.));}
 vec2 grid(vec3 p, bool roof){
   return roof ? p.xz/pitch : vec2(atan(p.x,p.z)/da,p.y/pitch);
 }
@@ -118,31 +112,18 @@ vec3 center(vec2 id,bool roof,float side){
               : vec3(R*sin(id.x*da),id.y*pitch,R*cos(id.x*da));
 }
 float lights(vec3 c,vec3 n){
-  float e = .0;
+  float e = 0.;
   for(int i=0;i<5;i++){
     vec3 v = lamp[i]-c;
     float r2 = dot(v,v);
     e += (max(dot(v,n)*inversesqrt(r2),.0)+.18)*55./(8.+r2);
   }
-  vec3 near=c-probe;
-  return e*house+torch*1.5*exp(-dot(near,near)*.07);
-}
-// Sensors fire one by one until the picture stored in the wall is complete.
-float sign_(vec2 cell,vec3 at){
-  int row=int(cell.y)+25;
-  if(row<0||row>50)return 0.;
-  vec2 s=texelFetch(signs,ivec2(int(mod(cell.x+300.,150.)),row),0).rg;
-  if(s.r<.02)return 0.;
-  int id=int(s.g*255./40.+.5);
-  vec3 near=at-probe;
-  float form=max(reveal[id],torch*.8*exp(-dot(near,near)*.055));
-  float order=hash(cell+7.)*.68;
-  return s.r*smoothstep(order,order+.3,form)*(.68+.32*hash(cell+3.))*(.93+.07*sin(t*(1.6+order*3.)+order*40.));
+  return e;
 }
 float pulse(vec3 c){
   if(age<0. || age>6. || strength<.01) return 0.;
   // Project the Cherenkov cone onto the curved wall, then slow down the arrival times.
-  vec3 axis = target.y< -17.88 ? vec3(0.,-1.,0.) : normalize(vec3(target.x,0.,target.z));
+  vec3 axis = abs(target.y)>17.88 ? vec3(0.,sign(target.y),0.) : normalize(vec3(target.x,0.,target.z));
   vec3 path = c-target+3.36*axis;
   float along = dot(path,axis);
   if(along<=0.)return 0.;
@@ -167,14 +148,13 @@ vec3 reflected(vec3 p,vec3 d,float blur){
     float k = dot(l-d,l-d);
     col += vec3(.9,.99,1.)*(.005/(k+.003)+2.3*exp(-k/(.0009+.011*blur)));
   }
-  return col*house*(.12+.88*lit(q.y));
+  return col;
 }
 // Each tube has an outer acrylic dome, a recessed photocathode and a mounting flange.
 vec3 tubes(vec3 o,vec3 d,out float depth){
   float w = distWall(o,d,R), h = cap(o,d,H);
   depth = min(w,h);
   bool roof = h<w;
-  if(roof && d.y>0.) return vec3(.0012,.0026,.0036);
   vec3 p = o+depth*d;
   float side = sign(p.y);
   vec2 uv = grid(p,roof);
@@ -197,7 +177,6 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
   float best = 1e4;
   vec3 normal = n;
   vec3 hit = c;
-  vec2 hitCell = id;
   // Test successive rows along the ray so that near domes occlude distant ones.
   float nearD = min(distWall(o,d,R-.286),cap(o,d,H-.286));
   for(int j=0;j<3;j++){
@@ -210,10 +189,9 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
     vec3 off = v-d*along;
     float disc = .284*.284-dot(off,off);
     float k = along-sqrt(max(0.,disc));
-    if(disc>0. && k<best && k<depth+.008 && b.y>=-H && dot(b.xz,b.xz)<R*R+.05){
+    if(disc>0. && k<best && k<depth+.008 && abs(b.y)<=H && dot(b.xz,b.xz)<R*R+.05){
       best = k;
       hit = b;
-      hitCell = cell;
       n = axis;
       normal = normalize(d*k-v);
     }
@@ -254,27 +232,25 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
       float s = .002+px*.38;
       glints += (1.6*exp(-(m+3.*u*u)/s)+.45*exp(-m/(s*9.)))*min(1.,100./dot(v,v));
     }
-    col = base*(1.-fresnel*.77)+refl+vec3(.79,.95,1.)*glints*1.65*house;
-    col += vec3(.29,.36,.38)*smoothstep(.82,1.,fresnel)*house;
+    col = base*(1.-fresnel*.77)+refl+vec3(.79,.95,1.)*glints*1.65;
+    col += vec3(.29,.36,.38)*smoothstep(.82,1.,fresnel);
     col += vec3(.38,.39,.35)*exp(-sq((z-.18)/(.029+px)))*gain;
     col *= 1.-.36*exp(-sq((z-.255)/(.023+px)));
-    col += vec3(.07,.14,.18)*exp(-sq((z-.38)/.05))*house;
-    float flash = pulse(hit)+(roof?0.:sign_(hitCell,hit)*1.25);
+    col += vec3(.07,.14,.18)*exp(-sq((z-.38)/.05));
+    float flash = pulse(hit);
     col = mix(col,cyan*(.6+.55*z)+vec3(.62)*z*z,clamp(flash,0.,1.))+flash*cyan*.42;
   }
-  col += (pulse(p)+(roof?0.:sign_(id,c)*.55))*cyan*.26;
+  col += pulse(p)*cyan*.26;
   float fog = 1.-exp(-depth*.009);
-  float high = lit(o.y+depth*d.y);
-  return mix(col*high,vec3(.044,.114,.151)*(.25+.75*house)*(.03+.97*high),fog);
+  return mix(col,vec3(.044,.114,.151),fog);
 }
-vec3 hanging(vec3 o,vec3 d,float depth,vec3 col){
+vec3 scene(vec3 o,vec3 d){
+  float depth;
+  vec3 col = tubes(o,d,depth);
   for(int i=0;i<5;i++){
     vec3 v = lamp[i]-o;
     float along = dot(v,d);
     if(along<0.) continue;
-    // With the work lights down, a lamp close to the camera would cover the text.
-    float seen = smoothstep(9.,14.,along+14.*smoothstep(.35,.9,house));
-    vec3 behind = col;
     vec3 dif = v-along*d;
     float rad = length(dif);
     float wireT = dot(v.xz,d.xz)/max(.0001,dot(d.xz,d.xz));
@@ -282,23 +258,17 @@ vec3 hanging(vec3 o,vec3 d,float depth,vec3 col){
     float wire = length(v.xz-wireT*d.xz);
     float aa = max(.002,wireT*zoom/resolution.y);
     if(y>0. && wireT<depth && wireT>0.){
-      col = mix(col,vec3(.026,.035,.04),(1.-smoothstep(.01,.016+aa,wire))*lit(o.y+wireT*d.y));
+      col = mix(col,vec3(.026,.035,.04),1.-smoothstep(.01,.016+aa,wire));
       if(wire<.075 && y<.58) col = vec3(.17,.18,.19);
       if(wire<.22 && y<.23) col=vec3(.09,.11,.13);
     }
     float u = dif.y;
-    vec3 light = vec3(.76,.918,1.)*house;
+    vec3 light = vec3(.76,.918,1.);
     if(rad<.31 && abs(u)<.15) col = light*3.;
     col += light*(1.02*exp(-rad*2.)+.46*exp(-rad*.56)+.078*exp(-rad*.15));
     col += light*.47*exp(-abs(u)*18.-rad*.48);
-    col = mix(behind,col,seen);
   }
   return col;
-}
-vec3 scene(vec3 o,vec3 d){
-  float depth;
-  vec3 col = tubes(o,d,depth);
-  return hanging(o,d,depth,col);
 }
 // Intersect a ray with the launch in its own frame. Reflections use the same geometry.
 bool launch(vec3 origin,vec3 ray,out vec3 color){
@@ -349,7 +319,6 @@ bool launch(vec3 origin,vec3 ray,out vec3 color){
   if(hit.y<.4)shade*=.6+.4*smoothstep(.04,.4,hit.y);
   float gloss=pow(max(0.,dot(reflect(d,N),key)),28.);
   color=pigment*shade+vec3(.85,.95,1.)*gloss*.5+vec3(.018,.041,.053);
-  color*=.16+.84*house;
   return true;
 }
 vec2 ripples(vec2 p,float dist){
@@ -373,29 +342,15 @@ void main(){
     vec2 wave = ripples(p.xz,water);
     vec3 normal = normalize(vec3(wave.x,1.,wave.y));
     vec3 r = reflect(d,normal);
-    // Fresnel: water returns 2% of light from straight above and nearly all of it at a glance.
-    float facing = clamp(-dot(normal,d),0.,1.);
-    float F = .02+.98*pow(1.-facing,5.);
+    vec3 reflection;
+    if(!launch(p,r,reflection))reflection=scene(p,r);
     float wake=length((p.xz-mooring)*vec2(1.,.89));
-    vec3 reflection = hanging(p,r,1e3,vec3(.012,.022,.028)*house);
-    float detail = smoothstep(.032,.06,F);
-    if(detail>0. || wake<4.){
-      vec3 mirror;
-      if(!launch(p,r,mirror))mirror=detail>0.?scene(p,r):reflection;
-      reflection=mix(reflection,mirror,wake<4.?1.:detail);
-    }
-    // The rest enters the water, bends, and reaches the sensors below.
-    vec3 b = refract(d,normal,1./1.333);
-    float path;
-    vec3 below = tubes(p,b,path);
-    vec3 floor_ = p+b*path;
-    float caustic = noise(floor_.xz*.9+floor_.y*.7+t*.22)*noise(floor_.zx*1.3-floor_.y*.5-t*.17);
-    below *= 1.5+2.2*caustic;
-    below *= exp(-path*vec3(.17,.034,.02));
-    below += vec3(.004,.034,.05)*(1.-exp(-path*.11))*(.2+.8*house);
-    below *= .3+.7*smoothstep(.5,1.9,wake);
-    float ring = exp(-abs(wake-1.5))*max(0.,sin(23.*wake-t*2.8+wave.x*98.));
-    col = mix(below,reflection*vec3(.88,.96,1.),F)+vec3(.02,.05,.07)*ring*house;
+    reflection+=vec3(.08,.19,.26)*exp(-abs(wake-1.5))*max(0.,sin(23.*wake-t*2.8+wave.x*98.));
+    float grazing = pow(1.-abs(dot(normal,d)),4.);
+    float sh = noise(p.xz*.83+wave*16.);
+    vec3 deep = vec3(.01,.116,.147)*(.46+.41*sh);
+    col = mix(deep,reflection*vec3(.84,.943,1.),.39+.55*grazing);
+      col*=.38+.62*smoothstep(.55,1.63,wake);
   }else col = scene(eye,d);
   vec3 craft;
   if(launch(eye,d,craft))col=craft;
@@ -409,26 +364,15 @@ void main(){
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const u = Object.fromEntries(['resolution','t','zoom','eye','direction','target','age','strength','probe','torch','house','reveal'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  const u = Object.fromEntries(['resolution','t','zoom','eye','direction','target','age','strength'].map(k=>[k,gl.getUniformLocation(program,k)]));
   const parts=inspectionBoat();
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,2,parts.length/8,0,gl.RGBA,gl.FLOAT,parts);
   gl.uniform1i(gl.getUniformLocation(program,'count'),parts.length/8);
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,150,51,0,gl.RG,gl.UNSIGNED_BYTE,wall);
-  gl.uniform1i(gl.getUniformLocation(program,'signs'),1);
   const level=gl.getUniformLocation(program,'level');
-  return ({w,h,t,zoom,eye,dir,target,age,strength,water,probe,torch,house,reveal})=>{
-    gl.uniform3fv(u.probe,probe);
-    gl.uniform1f(u.torch,torch);
-    gl.uniform1f(u.house,house);
-    gl.uniform1fv(u.reveal,reveal);
+  return ({w,h,t,zoom,eye,dir,target,age,strength,water})=>{
     gl.uniform1f(level,water);
     if (canvas.width!==w || canvas.height!==h) {
       canvas.width=w; canvas.height=h;
