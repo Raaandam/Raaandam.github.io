@@ -1,103 +1,79 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const projects = [
-    {
-      id:"fourth-chair", name:"The Fourth Chair", kind:"First-person mystery", angle:.59, y:6.34,
-      text:"In this browser game, you step inside old family videos, change what happened and come back to a different house."
-    },
-    {
-      id:"muons", name:"Muons in water", kind:"Particle physics", angle:1.17, y:1.41,
-      text:"I used Geant4 to simulate cosmic-ray muons passing through water and track the particles they produced."
-    },
-    {
-      id:"chess", name:"Talficer Chess Club", kind:"Chess training", angle:2.63, y:5.63,
-      text:"I built a chess opponent for practicing specific positions. Choose a theme like an isolated pawn, and your opponent steers the game toward it. You get to play out the whole game."
-    },
-    {
-      id:"liftlog", name:"LiftLog", kind:"Android", angle:4.06, y:3.52,
-      text:"I built an offline workout journal for Android. You can plan a training cycle, log a set from your home screen and check what you lifted last time. Everything stays on your phone."
-    },
-    {
-      id:"booklog", name:"Booklog", kind:"Android and iOS", angle:5.39, y:7.04,
-      text:"I built a reading notebook that keeps your notes beside the page or chapter they belong to. You can pick up a novel where you left off or revisit a question you wrote in the middle of a textbook."
-    }
-  ];
-  const radius=16.9, water=-7.4;
-  let low=false, galleryStart=0;
-  const {sin,cos,atan2,hypot} = Math;
-  const clamp = (n,min,max) => Math.min(max, Math.max(min,n));
+  const {sin,cos,atan2,hypot,min,max,abs,exp,PI} = Math;
+  const radius=16.9, water=-7.4, boat=[2.4,water,11.9];
+  const clamp = (n,a,b) => min(b,max(a,n));
   const delta = a => atan2(sin(a),cos(a));
+  const smooth = (a,b,n) => {n=clamp((n-a)/(b-a),0,1);return n*n*(3-2*n)};
   const small = () => innerWidth<=800 && innerHeight>=innerWidth;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const tank = $('tank');
-  let draw;
-  try { draw=detector(tank); } catch (error) { console.warn(error); }
-  document.body.classList.toggle('static',!draw);
-  const sculpture = signals($('signal'));
   const point = (a,y,r=radius) => [r*sin(a),y,r*cos(a)];
-  projects.forEach((p,i) => {
-    p.point=point(p.angle,p.y);
-    const row=document.createElement('button');
-    row.className='piece';
-    row.innerHTML='<span class="plinth"><canvas aria-hidden="true"></canvas></span><strong>'+p.name+'</strong><small>'+p.kind+'</small>';
-    row.onclick=()=>choose(i);
-    $('rows').append(row);
-    p.button=row;
-    p.icon=signals(row.querySelector('canvas'));
-    p.icon.build(i);
+  const seconds = () => performance.now()/1000;
+
+  // The last two items are the GitHub and LinkedIn links.
+  const items=[...document.querySelectorAll('#list article'),...document.querySelectorAll('#list>p a')].map((el,i)=>{
+    const link=i>4, tag=document.createElement(link?'a':'button');
+    tag.innerHTML='<span></span>';
+    tag.firstChild.textContent=link?el.textContent:el.querySelector('h2').textContent;
+    if(link){tag.href=el.href;tag.target='_blank';tag.rel='noopener'}
+    else tag.onclick=()=>detect(i);
+    $('menu').append(tag);
+    return {el,tag,link,glow:0};
   });
 
-  let mode,freeCam,active=-1,orbit=0,tilt=0,cam,move,drag,frameId=0,last=0;
-  let target=[0,0,0], sent=-10, pending=false, start=0;
-  const seconds=()=>performance.now()/1000;
+  const tank=$('tank');
+  let draw,light;
+  function start(){
+    try{draw=detector(tank);light=draw&&holograms(tank)}
+    catch(error){console.warn(error);draw=null}
+    document.body.classList.toggle('static',!draw);
+    $('list').hidden=!!draw;
+  }
+  start();
+
+  let mode, active=-1, low=false, freeCam, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0;
+  let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, eventAt=-99, told=false, house=1, beam=0;
+  let quality=1, pace=.033, checked=0;
+
+  // ---- camera
+  function aim(eye,at,zoom,right=0,down=0){
+    // Point at something, then move it off centre by a fraction of the screen.
+    const x=at[0]-eye[0],z=at[2]-eye[2],aspect=innerWidth/innerHeight;
+    return {eye,yaw:atan2(x,z)-Math.atan(right*zoom*aspect),pitch:atan2(at[1]-eye[1],hypot(x,z))-Math.atan(down*zoom),zoom};
+  }
   function overview(bottom=low){
     const mobile=small(),aspect=innerWidth/innerHeight;
-    if(bottom)return {
-      eye:[13,water+1.3,0],yaw:mobile?-.765:-1.22,
-      pitch:mobile?.17:.27,zoom:mobile?1.66:clamp(2.23/aspect,1.1,1.72)
-    };
-    return {
-      eye:[15.35,12,0],yaw:mobile?-1.035:-1.35,
-      pitch:mobile?-1.16:-.675,zoom:mobile?2.45:clamp(2.36/aspect,1.12,1.7)
-    };
+    if(bottom)return {eye:[13,water+1.3,0],yaw:mobile?-.765:-1.22,pitch:mobile?.17:.27,zoom:mobile?1.66:clamp(2.23/aspect,1.1,1.72)};
+    return {eye:[15.35,12,0],yaw:mobile?-1.035:-1.35,pitch:mobile?-1.16:-.675,zoom:mobile?2.45:clamp(2.36/aspect,1.12,1.7)};
   }
+  // A few metres from the crew, low over the water.
+  const beside=()=>aim([10.1,-5.3,2.9],[boat[0],small()?-3:-3.7,boat[2]],small()?1.75:clamp(1.8/(innerWidth/innerHeight),1.05,1.4));
+  // Across the tank, as far from the crew as the wall allows.
+  const colossus=[4.2,.3,6.2], impact=point(-.12,2.4);
+  const across=()=>aim([13.3,-3.4,-9],colossus,small()?1.95:clamp(2.35/(innerWidth/innerHeight),1.25,1.75),small()?0:.19,small()?.2:0);
   function pose(){
-    const aspect=innerWidth/innerHeight;
     if(mode==='free'&&freeCam){
       const {eye:[x,y,z],yaw,pitch,zoom}=freeCam;
       return {eye:[x*cos(orbit)+z*sin(orbit),y,z*cos(orbit)-x*sin(orbit)],yaw:yaw+orbit,pitch:clamp(pitch+tilt,-1.49,1.49),zoom};
     }
-    if(mode==='gallery')return {eye:[7,water+2.4,0],yaw:-1.93,pitch:-.025,zoom:1.36};
-    if(mode!=='project')return overview();
-    const p=projects[active];
-    const eye=point(p.angle+.88,4.15,6.2);
-    const x=p.point[0]-eye[0],z=p.point[2]-eye[2];
-    const aim=atan2(p.y-eye[1],hypot(x,z));
-    const zoom=small()?1.55:clamp(1.68/aspect,.86,1.32);
-    const shift=small()?0:Math.atan(.223*zoom*aspect);
-    return {eye, yaw:atan2(x,z)-shift,pitch:aim-(small()?.36:.048), zoom};
+    return mode==='crew'?beside():mode==='event'?across():overview();
   }
-  function fly(duration=1.15){
+  function fly(duration=1.15,sudden=false){
     const to=pose();
-    if(!cam || calm.matches || !draw){
-      cam=to;move=null;
-    } else {
-      move={from:cam,to,time:seconds(),duration};
-    }
+    if(!cam||calm.matches||!draw){cam=to;move=null}
+    else move={from:cam,to,time:seconds(),duration,sudden};
     wake();
   }
   function between(from,to,s){
     const mix=(a,b)=>a+(b-a)*s;
-    return {eye:to.eye.map((b,i)=>mix(from.eye[i],b)),yaw:from.yaw+s*delta(to.yaw-from.yaw),
-      pitch:mix(from.pitch,to.pitch),zoom:mix(from.zoom,to.zoom)};
+    return {eye:to.eye.map((b,i)=>mix(from.eye[i],b)),yaw:from.yaw+s*delta(to.yaw-from.yaw),pitch:mix(from.pitch,to.pitch),zoom:mix(from.zoom,to.zoom)};
   }
   function updateCam(t){
     if(!move)return;
-    const {from,to,time,duration}=move;
-    const k=clamp((t-time)/duration,0,1);
-    const s=k*k*k*(10-15*k+6*k*k);
-    cam=between(from,to,s);
-    if(k===1) move=null;
+    const k=clamp((t-move.time)/move.duration,0,1);
+    // A sudden move leaves at full speed and brakes for the rest of the way.
+    cam=between(move.from,move.to,move.sudden?smooth(0,.16,k)*(1-(1-k)**3.2):k*k*k*(10-15*k+6*k*k));
+    if(k===1)move=null;
   }
   function project([x,y,z]){
     x-=cam.eye[0];y-=cam.eye[1];z-=cam.eye[2];
@@ -114,164 +90,198 @@
     const dy=v*cos(cam.pitch)+sin(cam.pitch);
     const [ox,oy,oz]=cam.eye;
     const a=dx*dx+dz*dz, b=ox*dx+oz*dz;
-    const wall=(-b+Math.sqrt(b*b+a*(radius*radius-ox*ox-oz*oz)))/Math.max(.00001,a);
-    const at=(oy-water)/Math.max(.00001,-dy);
-    const roof=wall<at?(120-oy)/Math.max(.00001,dy):at+(17.9-water)/-dy;
-    const k=Math.min(wall,roof);
-    target=[ox+k*dx,water+Math.abs(oy+k*dy-water),oz+k*dz];
-    sent=seconds();wake();
+    const wall=(-b+Math.sqrt(b*b+a*(radius*radius-ox*ox-oz*oz)))/max(.00001,a);
+    const at=(oy-water)/max(.00001,-dy);
+    const k=min(wall,wall<at?(120-oy)/max(.00001,dy):at+(17.9-water)/-dy);
+    target=[ox+k*dx,water+abs(oy+k*dy-water),oz+k*dz];
+    reach=3.36;sent=seconds();wake();
   }
+
+  // ---- modes
   function setMode(next){
     mode=document.body.dataset.mode=next;
-    $('intro').hidden=mode!=='home';
-    $('project').hidden=mode!=='project';
-    $('tips').hidden=mode!=='home';
-    $('return').hidden=mode==='home';
-    $('copy').hidden=mode==='free'||mode==='gallery';
-    $('catalog').hidden=mode!=='gallery';
-    $('index').hidden=mode==='gallery';
-    $('ride').hidden=!draw||mode==='gallery'||mode==='project';
-    $('gauge').hidden=$('ride').hidden;
-    rideLabel();
-    $('signal').classList.remove('show');
-    pending=false;
-  }
-  function choose(i){
-    active=(i+projects.length)%projects.length;
-    const p=projects[active];
-    setMode('project');
-    sent=-10;
-    $('title').textContent=p.name;
-    $('kind').textContent=p.kind;
-    $('story').textContent=p.text;
-    $('play').hidden=active!==0;
-    $('project').scrollTop=0;
-    sculpture.build(active);
-    $('signal').classList.remove('show');
-    pending=true;
-    fly();
-    if(!calm.matches) $('project').animate([{opacity:0,transform:'translateY(12px)'},{opacity:1}],{duration:440});
-    $('all').focus({preventScroll:true});
+    $('intro').inert=mode!=='home';
+    $('menu').inert=mode!=='crew';
+    $('project').inert=mode!=='event';
+    $('project').classList.remove('show');
+    $('back').lastChild.textContent=mode==='event'?'Back to the crew':'Home';
+    $('ride').querySelector('span').textContent=low?'Overhead':'Water level';
+    $('ride').classList.toggle('up',low);
   }
   function home(){
-    low=false;orbit=tilt=0;active=-1;freeCam=null;sent=-10;
+    low=false;orbit=tilt=0;active=-1;freeCam=null;
     setMode('home');fly();
+  }
+  function crew(){
+    const from=active;
+    active=-1;low=true;freeCam=null;
+    setMode('crew');
+    menuAt=seconds()+(from<0?1.05:.55);
+    fly(from<0?1.75:1.3);
+    items[max(0,from)].tag.focus({preventScroll:true});
+  }
+  // The visitor picks a project. The camera falls back, and the detector records an event that builds it.
+  function detect(i){
+    const again=mode==='event';
+    active=(i+5)%5;low=true;freeCam=null;
+    setMode('event');
+    eventAt=seconds()+(again?-1:.12);told=false;
+    $('project').replaceChildren(...[...items[active].el.children].map(n=>n.cloneNode(true)));
+    $('project').scrollTop=0;
+    fly(1.75,true);
+    $('back').focus({preventScroll:true});
   }
   function free(){
     if(mode==='free'&&!move&&freeCam)return;
     low=cam.eye[1]-water<10.35;
-    freeCam=cam; orbit=tilt=0;
+    freeCam=cam;orbit=tilt=0;active=-1;
     setMode('free');
-    move=null;cam=pose();
-    wake();
+    move=null;cam=pose();wake();
   }
-  function rideLabel(){
-    $('ride').querySelector('span').textContent=low?'Overhead':'Water level';
-    $('ride').classList.toggle('up',low);
+  function ride(){
+    low=!low;
+    orbit=tilt=0;freeCam=null;sent=-10;
+    setMode('free');fly(2.85);
   }
   $('elevation').oninput=e=>{
     const value=e.target.valueAsNumber;
     low=value<10.35;
-    if(mode!=='free')setMode('free');
-    rideLabel();
+    setMode('free');
     move=null;orbit=tilt=0;
     freeCam=cam=between(overview(true),overview(false),(value-1.3)/18.1);
     wake();
   };
-  function ride(){
-    low=!low;
-    orbit=tilt=0;freeCam=null;sent=-10;
-    setMode('free');
-    fly(2.85);
+
+  // ---- drawing
+  const toward=(from,to,k)=>from.map((n,i)=>n+(to[i]-n)*k);
+  const projector=[boat[0]+.1,water+.75,boat[2]];
+  // Where each object floats above the boat. Phones get two rows.
+  function place(i){
+    const c=beside(),right=[cos(c.yaw),0,-sin(c.yaw)];
+    const mobile=small(), reachX=c.zoom*innerWidth/innerHeight*11.9;
+    let x,y;
+    if(i>4){const s=i*2-11;x=s*(mobile?reachX*.2:min(5,reachX*.29));y=mobile?-4.7:-5.6}
+    else if(mobile){const row=i>2;x=(row?(i-3.5):(i-1))*reachX*.31;y=row?-2.4:i===1?.75:.1}
+    else{x=(i-2)*min(2.6,reachX*.165);y=-2.2-(i-2)**2*.2}
+    return [boat[0]+right[0]*x,y,boat[2]+right[2]*x];
   }
-  function gallery(){
-    galleryStart=seconds();
-    setMode('gallery');
-    sent=-10;
-    fly(1.45);
-    projects[Math.max(0,active)].button.focus({preventScroll:true});
+  function glowing(t){
+    const list=[], still=calm.matches;
+    if(mode==='home'||mode==='free'){
+      // From a distance, the crew's projector plays the five objects one at a time.
+      const cycle=t%22.5, age=cycle%4.5;
+      list.push({shape:still?0:Math.floor(cycle/4.5),centre:[boat[0],water+3.1,boat[2]],size:.95,source:projector,time:still?99:age,gain:(still?1:1-smooth(3.8,4.4,age))*1.1,sway:sin(t*.7)*.35,reflect:true});
+    }
+    if(mode==='crew'||mode==='event'&&t-eventAt<.45){
+      items.forEach((it,i)=>{
+        const lit=mode==='crew'&&it.tag.matches(':hover,:focus-visible');
+        it.glow+=(lit-it.glow)*(still?1:.2);
+        let size=(it.link?.36:small()?.74:.86)*(1+.16*it.glow), gain=.8+.8*it.glow, centre=place(i);
+        if(mode==='event'){
+          // The chosen object collapses to a point as the camera leaves.
+          const k=smooth(0,.3,t-eventAt+.12);
+          if(i!==active)gain*=1-k;
+          else{size*=1-.94*k;gain*=1+k}
+        }
+        const time=still?99:t-menuAt-i*.09;
+        if(time<0)return;
+        list.push({shape:i,centre,size,source:projector,time,gain,sway:it.link?sin(t*.6+i)*.3:sin(t*.7+i)*.35*(1-it.glow),reflect:true});
+        list.push({kind:1,centre:toward(centre,projector,it.link?0:.12),source:projector,size:.12+.1*it.glow,time:still?.35:min(.35,time),gain:.09+.22*it.glow});
+      });
+    }
+    if(mode==='event'){
+      const age=still?99:t-eventAt;
+      const vertex=impact.map((n,i)=>i===1?n:n*(1-9/radius));
+      if(age>.95&&age<3)list.push({kind:1,source:[vertex[0]*-1.1+3,-4.5,vertex[2]-9],centre:vertex,size:.5,time:age-.95,gain:.8});
+      if(age>1.3&&age<2.2)list.push({kind:2,centre:vertex,wall:impact,spread:7.9,time:age-1.3,gain:1});
+      if(age>1.75)list.push({shape:active,centre:[colossus[0],colossus[1]+(active===1?1.1:0),colossus[2]],size:5.7,wall:impact,spread:7.9,time:age-1.75,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:sin((still?0:t-eventAt)*.45)*.3,reflect:true});
+    }
+    return list;
   }
-  function showPieces(t){
-    for(const p of projects){
-      const hover=p.button.matches(':hover,:focus-visible');
-      const forming=t-galleryStart<1.2;
-      if(!p.size)p.size=p.button.firstElementChild.clientWidth;
-      if(!forming&&!hover&&p.painted)continue;
-      const time=calm.matches||!forming&&!hover?1.2:t-galleryStart;
-      p.icon.paint(0,0,p.size,time,true);
-      p.painted=!forming&&!hover;
+  function overlay(){
+    const at=project([boat[0],water+.5,boat[2]]);
+    const seen=(mode==='home'||mode==='free')&&!move&&at.depth>0&&at.x>30&&at.x<innerWidth-30&&at.y>110&&at.y<innerHeight-60;
+    $('hail').classList.toggle('show',seen);$('hail').inert=!seen;
+    if(seen)$('hail').style.transform=`translate(${clamp(at.x,140,innerWidth-140)}px,${at.y+at.scale*1.5}px) translateX(-50%)`;
+    if(mode==='crew'){
+      items.forEach((it,i)=>{
+        const p=project(place(i)),s=p.scale*(it.link?.74:small()?1.3:1.55);
+        it.tag.style.width=max(48,s)+'px';it.tag.style.height=max(48,s*(it.link?1:1.14))+'px';
+        it.tag.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`;
+      });
+      $('menu').classList.toggle('show',calm.matches||seconds()>menuAt+.7);
+    }else $('menu').classList.remove('show');
+    const height=(cam.eye[1]-water).toFixed(1);
+    if($('height').textContent!==height+' m'){
+      $('pointer').style.top=clamp((19.4-height)/18.1*100,0,100)+'%';
+      $('height').textContent=height+' m';
+      $('elevation').value=height;
     }
   }
   function wake(){
-    if(!frameId && !document.hidden) frameId=requestAnimationFrame(frame);
+    if(!frameId&&!document.hidden)frameId=requestAnimationFrame(frame);
   }
   function frame(ms){
     frameId=0;
     const t=ms*.001;
-    if(document.hidden)return;
-    const animated=!calm.matches&&(draw||mode==='project'||mode==='gallery');
-    const interval=t-sent<4 || mode==='project' ? .031 : .04;
-    if(animated && !drag && !move && t-last<interval){wake();return;}
+    if(document.hidden||!draw)return;
+    const still=calm.matches;
+    if(!still&&!drag&&!move&&t-last<.03){wake();return}
+    const dt=min(.1,t-last);
     last=t;
     updateCam(t);
-    if(pending && !move){
-      pending=false;start=t;
-      target=projects[active].point;sent=t;
-      $('signal').classList.add('show');
+    const age=t-eventAt;
+    if(mode==='event'){
+      if(!told&&(still||age>1.72)){told=true;target=impact;reach=9;sent=still?-10:t}
+      // More events follow while the visitor reads.
+      if(told&&!still&&t-sent>7.5)sent=t;
+      if(still||age>2.7)$('project').classList.add('show');
     }
-    const age=calm.matches ? .55 : t-sent;
-    const pixels=move||drag ? 1240000 : 2540000;
-    const ratio=Math.min(devicePixelRatio, Math.sqrt(pixels/(innerWidth*innerHeight)),2);
+    const dark=mode==='event'?.52:mode==='crew'?.5:1, shine=mode==='event'?smooth(2.1,3.4,still?9:age):0;
+    house=still?dark:house+(dark-house)*(1-exp(-dt*3.2));
+    beam=still?shine:beam+(shine-beam)*(1-exp(-dt*6));
+    // Draw fewer pixels when this computer cannot hold about 27 frames a second.
+    if(!still&&t>3){
+      pace+=(dt-pace)*.1;
+      if(pace>.037&&quality>.4&&t-checked>.6){quality*=.85;checked=t;pace=.033}
+    }
+    const pixels=(move||drag?1240000:2300000)*quality;
+    const ratio=min(devicePixelRatio,Math.sqrt(pixels/(innerWidth*innerHeight)),2);
     const dir=point(cam.yaw,sin(cam.pitch),cos(cam.pitch));
-    if(draw)draw({water,w:Math.round(innerWidth*ratio),h:Math.round(innerHeight*ratio),t:calm.matches?0:t,zoom:cam.zoom,eye:cam.eye,dir,target,age:sent<0?-1:age,strength:1});
-    if(mode==='gallery')showPieces(t);
-    if(!$('gauge').hidden){
-      const height=cam.eye[1]-water;
-      const reading=height.toFixed(1);
-      if($('height').textContent!==reading+' m'){
-        $('pointer').style.top=clamp((19.4-height)/18.1*100,0,100)+'%';
-        $('height').textContent=reading+' m';
-        $('elevation').value=reading;
-      }
-    }
-    if(mode==='project'&&!pending){
-      const {x,y,scale}=project(projects[active].point);
-      const sz=Math.min(scale*5.4,innerWidth*(small()?.59:.32),innerHeight*(small()?.255:.52));
-      sculpture.paint(x,y,sz,calm.matches?1.6:t-start);
-    }
-    if(animated || move)wake();
+    draw({water,w:Math.round(innerWidth*ratio),h:Math.round(innerHeight*ratio),t:still?0:t,zoom:cam.zoom,eye:cam.eye,dir,target,
+      age:sent<0?-1:still?.55:t-sent,strength:1,house,reach,beam:[...colossus,beam]});
+    light(glowing(t),{eye:cam.eye,look:dir,zoom:cam.zoom,level:water});
+    overlay();
+    if(!still||move)wake();
   }
 
-  $('home').onclick=$('return').onclick=home;
+  // ---- input
+  $('home').onclick=home;
+  $('hail').onclick=crew;
   $('ride').onclick=ride;
-  $('explore').onclick=$('index').onclick=$('all').onclick=gallery;
+  $('back').onclick=()=>mode==='event'?crew():home();
   $('fullscreen').hidden=!document.fullscreenEnabled;
   $('fullscreen').onclick=async()=>{
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
-    }catch{$('fullscreen').hidden=true;}
+    }catch{$('fullscreen').hidden=true}
   };
-  document.addEventListener('fullscreenchange',()=>{
-    $('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen');
-  });
+  document.addEventListener('fullscreenchange',()=>$('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen'));
   addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey)return;
-    if(e.key==='Escape'){
-      if(mode==='project')gallery();
-      else home();
-      return;
-    }
-    if(e.target===$('elevation'))return;
-    if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
+    if(e.ctrlKey||e.metaKey||e.altKey||!draw)return;
+    if(e.key==='Escape')return mode==='event'?crew():home();
+    if(e.target===$('elevation')||!['ArrowRight','ArrowLeft'].includes(e.key))return;
     const step=e.key==='ArrowRight'?1:-1;
-    if(mode==='gallery'){
-      const i=projects.findIndex(p=>p.button===document.activeElement);
-      projects[(i+step+projects.length)%projects.length].button.focus();
-    }else choose(active<0?(step===1?0:projects.length-1):active+step);
+    if(mode==='crew'){
+      const i=items.findIndex(it=>it.tag===document.activeElement);
+      items[(i+step+items.length)%items.length].tag.focus();
+    }else if(mode==='event')detect(active+step);
+    else crew();
   });
+  for(const type of ['mouseover','mouseout','focusin','focusout'])$('menu').addEventListener(type,wake);
   tank.onpointerdown=e=>{
-    if(!draw||mode==='gallery'||!e.isPrimary||e.button!==0)return;
+    if(!draw||!e.isPrimary||e.button!==0)return;
     tank.setPointerCapture(e.pointerId);
     drag={x:e.clientX,y:e.clientY,moved:false};
   };
@@ -279,9 +289,7 @@
     if(!drag||!e.isPrimary)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!drag.moved&&hypot(dx,dy)<5)return;
-    if(!drag.moved){
-      free();drag.moved=true;drag.orbit=orbit;drag.tilt=tilt;
-    }
+    if(!drag.moved){free();drag.moved=true;drag.orbit=orbit;drag.tilt=tilt}
     orbit=drag.orbit-dx*(freeCam.zoom<1.2?1.18:2.5)/innerHeight;
     tilt=clamp(drag.tilt+dy*cam.zoom/innerHeight,-1.49-freeCam.pitch,1.49-freeCam.pitch);
     cam=pose();wake();
@@ -289,31 +297,26 @@
   tank.onpointerup=e=>{
     if(!drag||!e.isPrimary)return;
     if(!drag.moved){
-      const boat=project([2.4,water+.46,11.9]);
-      if(mode!=='project'&&boat.depth>0&&hypot(e.clientX-boat.x,e.clientY-boat.y)<boat.scale*1.75)ride();
+      const p=project([boat[0],water+.46,boat[2]]);
+      if(mode!=='crew'&&p.depth>0&&hypot(e.clientX-p.x,e.clientY-p.y)<p.scale*1.75)crew();
       else pulseAt(e.clientX,e.clientY);
     }
     drag=null;wake();
   };
   tank.onlostpointercapture=()=>{drag=null;wake()};
   tank.onwheel=e=>{
-    if(!draw||mode==='gallery'||e.ctrlKey)return;
-    e.preventDefault();
-    free();
+    if(!draw||e.ctrlKey)return;
+    e.preventDefault();free();
     orbit+=(e.deltaY+e.deltaX)*(e.deltaMode===1?.035:.0021);
     cam=pose();wake();
   };
   addEventListener('resize',()=>{
-    if(mode==='free'&&freeCam){
-      const view=between(overview(true),overview(false),clamp((freeCam.eye[1]-water-1.3)/18.1,0,1));
-      freeCam.zoom=view.zoom;
-    }
-    move=null;cam=pose();projects.forEach(p=>{p.size=0;p.painted=false});wake();
+    if(mode==='free'&&freeCam)freeCam.zoom=between(overview(true),overview(false),clamp((freeCam.eye[1]-water-1.3)/18.1,0,1)).zoom;
+    quality=1;move=null;cam=pose();wake();
   });
-  document.fonts.ready.then(()=>{projects.forEach(p=>{p.size=0;p.painted=false});wake()});
   document.addEventListener('visibilitychange',wake);
   calm.addEventListener('change',wake);
-  tank.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null;document.body.classList.add('static');$('gauge').hidden=$('ride').hidden=true;if(mode==='free')home()});
-  tank.addEventListener('webglcontextrestored',()=>{draw=detector(tank);document.body.classList.remove('static');$('gauge').hidden=$('ride').hidden=!['home','free'].includes(mode);wake()});
+  tank.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null;home();document.body.classList.add('static');$('list').hidden=false});
+  tank.addEventListener('webglcontextrestored',()=>{start();wake()});
   home();
 })();

@@ -78,6 +78,9 @@ uniform vec3 target;
 uniform highp sampler2D boat;
 uniform int count;
 uniform float level;
+uniform float house;   // strength of the work lights
+uniform float reach;   // how far from the wall the event happened
+uniform vec4 beam;     // position and strength of the light from a hologram
 const vec2 mooring=vec2(2.4,11.9);
 const float R = 16.9, H = 17.9, TOP = 120., PI = 3.14159265;
 const float pitch = .704, da = 6.28318531/150.;
@@ -120,13 +123,18 @@ float lights(vec3 c,vec3 n){
     float r2 = dot(v,v);
     e += (max(dot(v,n)*inversesqrt(r2),.0)+.18)*55./(8.+r2);
   }
-  return e;
+  return e*house;
+}
+// Sensors that catch the light first flash white. The last ones glow deep blue.
+vec3 arrival(vec3 c){
+  float k=age-length(c-target+reach*normalize(vec3(target.x,0.,target.z)))*.033-hash(c.xy+c.z)*.5;
+  return reach<4. ? cyan : mix(mix(vec3(.75,1.05,1.2),cyan,smoothstep(0.,.5,k)),vec3(.02,.22,1.1),smoothstep(.7,2.,k));
 }
 float pulse(vec3 c){
   if(age<0. || age>6. || strength<.01) return 0.;
   // Project the Cherenkov cone onto the curved wall, then slow down the arrival times.
   vec3 axis = target.y< -17.88 ? vec3(0.,-1.,0.) : normalize(vec3(target.x,0.,target.z));
-  vec3 path = c-target+3.36*axis;
+  vec3 path = c-target+reach*axis;
   float along = dot(path,axis);
   if(along<=0.)return 0.;
   float r = length(path-along*axis);
@@ -150,7 +158,7 @@ vec3 reflected(vec3 p,vec3 d,float blur){
     float k = dot(l-d,l-d);
     col += vec3(.9,.99,1.)*(.005/(k+.003)+2.3*exp(-k/(.0009+.011*blur)));
   }
-  return col*(.12+.88*lit(q.y));
+  return col*house*(.12+.88*lit(q.y));
 }
 // Each tube has an outer acrylic dome, a recessed photocathode and a mounting flange.
 vec3 tubes(vec3 o,vec3 d,out float depth){
@@ -235,18 +243,24 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
       float s = .002+px*.38;
       glints += (1.6*exp(-(m+3.*u*u)/s)+.45*exp(-m/(s*9.)))*min(1.,100./dot(v,v));
     }
-    col = base*(1.-fresnel*.77)+refl+vec3(.79,.95,1.)*glints*1.65;
-    col += vec3(.29,.36,.38)*smoothstep(.82,1.,fresnel);
+    col = base*(1.-fresnel*.77)+refl+vec3(.79,.95,1.)*glints*1.65*house;
+    col += vec3(.29,.36,.38)*smoothstep(.82,1.,fresnel)*house;
     col += vec3(.38,.39,.35)*exp(-sq((z-.18)/(.029+px)))*gain;
     col *= 1.-.36*exp(-sq((z-.255)/(.023+px)));
-    col += vec3(.07,.14,.18)*exp(-sq((z-.38)/.05));
+    col += vec3(.07,.14,.18)*exp(-sq((z-.38)/.05))*house;
+    if(beam.w>0.){
+      vec3 g=beam.xyz-x;
+      float g2=dot(g,g), m=dot(normalize(g)-r,normalize(g)-r);
+      col+=vec3(.05,.42,.55)*beam.w*(max(0.,dot(normal,g)*inversesqrt(g2))*(.25+.6*band)*26./(30.+g2)+.55*exp(-m*7.)*band);
+    }
     float flash = pulse(hit);
-    col = mix(col,cyan*(.6+.55*z)+vec3(.62)*z*z,clamp(flash,0.,1.))+flash*cyan*.42;
+    vec3 hue = arrival(hit);
+    col = mix(col,hue*(.6+.55*z)+vec3(.62)*z*z,clamp(flash,0.,1.))+flash*hue*.42;
   }
   col += pulse(p)*cyan*.26;
   float fog = 1.-exp(-depth*.009);
   float high = lit(o.y+depth*d.y);
-  return mix(col*high,vec3(.044,.114,.151)*(.03+.97*high),fog);
+  return mix(col*high,(vec3(.044,.114,.151)*(.25+.75*house)+vec3(.0,.03,.04)*beam.w)*(.03+.97*high),fog);
 }
 vec3 hanging(vec3 o,vec3 d,float depth,vec3 col){
   for(int i=0;i<5;i++){
@@ -265,7 +279,7 @@ vec3 hanging(vec3 o,vec3 d,float depth,vec3 col){
       if(wire<.22 && y<.23) col=vec3(.09,.11,.13);
     }
     float u = dif.y;
-    vec3 light = vec3(.76,.918,1.);
+    vec3 light = vec3(.76,.918,1.)*house;
     if(rad<.31 && abs(u)<.15) col = light*3.;
     col += light*(1.02*exp(-rad*2.)+.46*exp(-rad*.56)+.078*exp(-rad*.15));
     col += light*.47*exp(-abs(u)*18.-rad*.48);
@@ -326,6 +340,8 @@ bool launch(vec3 origin,vec3 ray,out vec3 color){
   if(hit.y<.4)shade*=.6+.4*smoothstep(.04,.4,hit.y);
   float gloss=pow(max(0.,dot(reflect(d,N),key)),28.);
   color=pigment*shade+vec3(.85,.95,1.)*gloss*.5+vec3(.018,.041,.053);
+  color*=.3+.7*house;
+  color+=pigment*vec3(.05,.3,.38)*beam.w*max(0.,.4+.6*N.y);
   return true;
 }
 vec2 ripples(vec2 p,float dist){
@@ -353,7 +369,7 @@ void main(){
     // Fresnel: water returns 2% of the light seen from straight above and nearly all of it at a glance.
     float F = .02+.98*pow(1.-clamp(-dot(normal,d),0.,1.),5.);
     float sharp = smoothstep(.03,.07,F);
-    vec3 reflection = hanging(p,r,1e3,vec3(.02,.034,.042)), mirror;
+    vec3 reflection = hanging(p,r,1e3,vec3(.02,.034,.042)*house), mirror;
     if(wake<4. && launch(p,r,mirror)) reflection = mirror;
     else if(sharp>0.) reflection = mix(reflection,scene(p,r),sharp);
     // The rest bends into the water. Its colour deepens before it reaches the sensors below.
@@ -361,7 +377,7 @@ void main(){
     vec3 b = refract(d,normal,1./1.333);
     vec3 below = tubes(p,b,path)*1.35*exp(-path*vec3(.3,.105,.074));
     float sh = noise(p.xz*.83+wave*16.);
-    vec3 deep = vec3(.006,.058,.078)*(.46+.41*sh);
+    vec3 deep = vec3(.006,.058,.078)*(.46+.41*sh)*(.3+.7*house)+vec3(.0,.03,.04)*beam.w*exp(-.012*dot(p.xz-beam.xz,p.xz-beam.xz));
     col = mix(deep+below,reflection*vec3(.84,.943,1.),F);
     col += vec3(.03,.075,.1)*exp(-abs(wake-1.5))*max(0.,sin(23.*wake-t*2.8+wave.x*98.));
     col *= .38+.62*smoothstep(.55,1.63,wake);
@@ -378,7 +394,7 @@ void main(){
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const u = Object.fromEntries(['resolution','t','zoom','eye','direction','target','age','strength'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  const u = Object.fromEntries(['resolution','t','zoom','eye','direction','target','age','strength','house','reach','beam'].map(k=>[k,gl.getUniformLocation(program,k)]));
   const parts=inspectionBoat();
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
@@ -386,7 +402,11 @@ void main(){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,2,parts.length/8,0,gl.RGBA,gl.FLOAT,parts);
   gl.uniform1i(gl.getUniformLocation(program,'count'),parts.length/8);
   const level=gl.getUniformLocation(program,'level');
-  return ({w,h,t,zoom,eye,dir,target,age,strength,water})=>{
+  return ({w,h,t,zoom,eye,dir,target,age,strength,water,house=1,reach=3.36,beam=[0,0,0,0]})=>{
+    gl.useProgram(program);
+    gl.uniform1f(u.house,house);
+    gl.uniform1f(u.reach,reach);
+    gl.uniform4fv(u.beam,beam);
     gl.uniform1f(level,water);
     if (canvas.width!==w || canvas.height!==h) {
       canvas.width=w; canvas.height=h;
