@@ -58,6 +58,7 @@ body[data-mode=event] #shading{background:linear-gradient(90deg,#02090ce6,#02090
 /* The label hangs from the boat on a thin line. */
 #hail{position:absolute;left:0;top:0;height:44px;padding:0 20px;border-radius:40px;background:#04141acc;border:1px solid #96f4e48c;color:var(--accent);font-weight:560;font-size:15px;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .4s,background .2s}
 #hail:before{content:"";position:absolute;left:50%;bottom:100%;width:1px;height:20px;background:linear-gradient(#96f4e400,#96f4e4)}
+#hail.above:before{bottom:auto;top:100%;transform:scaleY(-1)}
 #hail.show{opacity:1;visibility:visible}
 #hail:hover{background:#0f3a3d}
 #menu>*{position:absolute;left:0;top:0;align-items:flex-end;justify-content:center;transition:none;visibility:hidden;opacity:0;border-radius:14px}

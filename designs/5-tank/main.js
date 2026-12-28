@@ -211,7 +211,12 @@
     const at=project([boat[0],water+.5,boat[2]]);
     const seen=(mode==='home'||mode==='free')&&!move&&at.depth>0&&at.x>30&&at.x<innerWidth-30&&at.y>110&&at.y<innerHeight-60;
     $('hail').classList.toggle('show',seen);$('hail').inert=!seen;
-    if(seen)$('hail').style.transform=`translate(${clamp(at.x,140,innerWidth-140)}px,${at.y+at.scale*1.5}px) translateX(-50%)`;
+    if(seen){
+      // The label moves above the crew when the buttons need the space below them.
+      const above=at.y+at.scale*1.5+44>innerHeight-(small()?90:110);
+      $('hail').classList.toggle('above',above);
+      $('hail').style.transform=`translate(${clamp(at.x,140,innerWidth-140)}px,${above?max(70,at.y-at.scale*4.4-52):at.y+at.scale*1.5}px) translateX(-50%)`;
+    }
     if(mode==='crew'){
       items.forEach((it,i)=>{
         const p=project(place(i)),s=p.scale*(it.link?.74:small()?1.3:1.55);
