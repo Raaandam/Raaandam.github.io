@@ -248,9 +248,7 @@ vec3 tubes(vec3 o,vec3 d,out float depth){
   float high = lit(o.y+depth*d.y);
   return mix(col*high,vec3(.044,.114,.151)*(.03+.97*high),fog);
 }
-vec3 scene(vec3 o,vec3 d){
-  float depth;
-  vec3 col = tubes(o,d,depth);
+vec3 hanging(vec3 o,vec3 d,float depth,vec3 col){
   for(int i=0;i<5;i++){
     vec3 v = lamp[i]-o;
     float along = dot(v,d);
@@ -273,6 +271,11 @@ vec3 scene(vec3 o,vec3 d){
     col += light*.47*exp(-abs(u)*18.-rad*.48);
   }
   return col;
+}
+vec3 scene(vec3 o,vec3 d){
+  float depth;
+  vec3 col = tubes(o,d,depth);
+  return hanging(o,d,depth,col);
 }
 // Intersect a ray with the launch in its own frame. Reflections use the same geometry.
 bool launch(vec3 origin,vec3 ray,out vec3 color){
@@ -346,15 +349,22 @@ void main(){
     vec2 wave = ripples(p.xz,water);
     vec3 normal = normalize(vec3(wave.x,1.,wave.y));
     vec3 r = reflect(d,normal);
-    vec3 reflection;
-    if(!launch(p,r,reflection))reflection=scene(p,r);
     float wake=length((p.xz-mooring)*vec2(1.,.89));
-    reflection+=vec3(.08,.19,.26)*exp(-abs(wake-1.5))*max(0.,sin(23.*wake-t*2.8+wave.x*98.));
-    float grazing = pow(1.-abs(dot(normal,d)),4.);
+    // Fresnel: water returns 2% of the light seen from straight above and nearly all of it at a glance.
+    float F = .02+.98*pow(1.-clamp(-dot(normal,d),0.,1.),5.);
+    float sharp = smoothstep(.03,.07,F);
+    vec3 reflection = hanging(p,r,1e3,vec3(.02,.034,.042)), mirror;
+    if(wake<4. && launch(p,r,mirror)) reflection = mirror;
+    else if(sharp>0.) reflection = mix(reflection,scene(p,r),sharp);
+    // The rest bends into the water. Its colour deepens before it reaches the sensors below.
+    float path;
+    vec3 b = refract(d,normal,1./1.333);
+    vec3 below = tubes(p,b,path)*1.35*exp(-path*vec3(.3,.105,.074));
     float sh = noise(p.xz*.83+wave*16.);
-    vec3 deep = vec3(.01,.116,.147)*(.46+.41*sh);
-    col = mix(deep,reflection*vec3(.84,.943,1.),.39+.55*grazing);
-      col*=.38+.62*smoothstep(.55,1.63,wake);
+    vec3 deep = vec3(.006,.058,.078)*(.46+.41*sh);
+    col = mix(deep+below,reflection*vec3(.84,.943,1.),F);
+    col += vec3(.03,.075,.1)*exp(-abs(wake-1.5))*max(0.,sin(23.*wake-t*2.8+wave.x*98.));
+    col *= .38+.62*smoothstep(.55,1.63,wake);
   }else col = scene(eye,d);
   vec3 craft;
   if(launch(eye,d,craft))col=craft;
