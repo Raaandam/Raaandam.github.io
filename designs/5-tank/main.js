@@ -32,7 +32,7 @@
   start();
 
   let mode, active=-1, low=false, freeCam, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0;
-  let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, eventAt=-99, told=false, house=1, beam=0;
+  let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, focusOn=-1, eventAt=-99, told=false, house=1, beam=0;
   let quality=1, pace=.033, checked=0;
 
   // ---- camera
@@ -92,8 +92,17 @@
     const a=dx*dx+dz*dz, b=ox*dx+oz*dz;
     const wall=(-b+Math.sqrt(b*b+a*(radius*radius-ox*ox-oz*oz)))/max(.00001,a);
     const at=(oy-water)/max(.00001,-dy);
-    const k=min(wall,wall<at?(120-oy)/max(.00001,dy):at+(17.9-water)/-dy);
-    target=[ox+k*dx,water+abs(oy+k*dy-water),oz+k*dz];
+    const facing=-dy/hypot(dx,dy,dz);
+    if(at<wall&&facing>.12){
+      // Looking down into the water, the line of sight bends and carries on to the sensors below.
+      const n=1.333*hypot(dx,dy,dz), ux=dx/n, uz=dz/n, uy=Math.sqrt(1-ux*ux-uz*uz), px=ox+at*dx, pz=oz+at*dz;
+      const c=max(.00001,ux*ux+uz*uz), e=px*ux+pz*uz;
+      const s=min((-e+Math.sqrt(e*e+c*(radius*radius-px*px-pz*pz)))/c,(17.9+water)/uy);
+      target=[px+s*ux,water-s*uy,pz+s*uz];
+    }else{
+      const k=min(wall,(120-oy)/max(.00001,dy));
+      target=[ox+k*dx,water+abs(oy+k*dy-water),oz+k*dz];
+    }
     reach=3.36;sent=seconds();wake();
   }
 
@@ -118,7 +127,7 @@
     setMode('crew');
     menuAt=seconds()+(from<0?1.05:.55);
     fly(from<0?1.75:1.3);
-    items[max(0,from)].tag.focus({preventScroll:true});
+    focusOn=max(0,from);
   }
   // The visitor picks a project. The camera falls back, and the detector records an event that builds it.
   function detect(i){
@@ -162,7 +171,7 @@
     let x,y;
     if(i>4){const s=i*2-11;x=s*(mobile?reachX*.2:min(5,reachX*.29));y=mobile?-4.7:-5.6}
     else if(mobile){const row=i>2;x=(row?(i-3.5):(i-1))*reachX*.31;y=row?-2.4:i===1?.75:.1}
-    else{x=(i-2)*min(2.6,reachX*.165);y=-2.2-(i-2)**2*.2}
+    else{x=(i-2)*min(innerHeight<520?4:2.6,reachX*.165);y=-2.2-(i-2)**2*.2}
     return [boat[0]+right[0]*x,y,boat[2]+right[2]*x];
   }
   function glowing(t){
@@ -172,7 +181,7 @@
       const cycle=t%22.5, age=cycle%4.5;
       list.push({shape:still?0:Math.floor(cycle/4.5),centre:[boat[0],water+3.1,boat[2]],size:.95,source:projector,time:still?99:age,gain:(still?1:1-smooth(3.8,4.4,age))*1.1,sway:sin(t*.7)*.35,reflect:true});
     }
-    if(mode==='crew'||mode==='event'&&t-eventAt<.45){
+    if(mode==='crew'||mode==='event'&&!still&&t-eventAt<.45){
       items.forEach((it,i)=>{
         const lit=mode==='crew'&&it.tag.matches(':hover,:focus-visible');
         it.glow+=(lit-it.glow)*(still?1:.2);
@@ -186,15 +195,15 @@
         const time=still?99:t-menuAt-i*.09;
         if(time<0)return;
         list.push({shape:i,centre,size,source:projector,time,gain,sway:it.link?sin(t*.6+i)*.3:sin(t*.7+i)*.35*(1-it.glow),reflect:true});
-        list.push({kind:1,centre:toward(centre,projector,it.link?0:.12),source:projector,size:.12+.1*it.glow,time:still?.35:min(.35,time),gain:.09+.22*it.glow});
+        list.push({kind:1,centre:toward(centre,projector,it.link?0:.12),source:projector,size:.12+.1*it.glow,time:still?.35:min(.35,time),gain:.24+.3*it.glow});
       });
     }
     if(mode==='event'){
       const age=still?99:t-eventAt;
       const vertex=impact.map((n,i)=>i===1?n:n*(1-9/radius));
       if(age>.95&&age<3)list.push({kind:1,source:[vertex[0]*-1.1+3,-4.5,vertex[2]-9],centre:vertex,size:.5,time:age-.95,gain:.8});
-      if(age>1.3&&age<2.2)list.push({kind:2,centre:vertex,wall:impact,spread:7.9,time:age-1.3,gain:1});
-      if(age>1.75)list.push({shape:active,centre:[colossus[0],colossus[1]+(active===1?1.1:0),colossus[2]],size:5.7,wall:impact,spread:7.9,time:age-1.75,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:sin((still?0:t-eventAt)*.45)*.3,reflect:true});
+      if(age>1.3&&age<2.2)list.push({kind:2,centre:vertex,wall:impact,spread:9,time:age-1.3,gain:1});
+      if(age>2)list.push({shape:active,centre:[colossus[0],colossus[1]+(active===1?1.1:0),colossus[2]],size:5.7,wall:impact,spread:9,time:age-2,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:sin((still?0:t-eventAt)*.45)*.3,reflect:true});
     }
     return list;
   }
@@ -209,7 +218,9 @@
         it.tag.style.width=max(48,s)+'px';it.tag.style.height=max(48,s*(it.link?1:1.14))+'px';
         it.tag.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`;
       });
-      $('menu').classList.toggle('show',calm.matches||seconds()>menuAt+.7);
+      const ready=calm.matches||seconds()>menuAt+.7;
+      $('menu').classList.toggle('show',ready);
+      if(ready&&focusOn>=0){items[focusOn].tag.focus({preventScroll:true});focusOn=-1}
     }else $('menu').classList.remove('show');
     const height=(cam.eye[1]-water).toFixed(1);
     if($('height').textContent!==height+' m'){
@@ -232,10 +243,10 @@
     updateCam(t);
     const age=t-eventAt;
     if(mode==='event'){
-      if(!told&&(still||age>1.72)){told=true;target=impact;reach=9;sent=still?-10:t}
+      if(!told&&(still||age>1.38)){told=true;target=impact;reach=9;sent=still?-10:t}
       // More events follow while the visitor reads.
-      if(told&&!still&&t-sent>7.5)sent=t;
-      if(still||age>2.7)$('project').classList.add('show');
+      if(told&&!still&&t-sent>7.5){target=impact;reach=9;sent=t}
+      if(still||age>2.8)$('project').classList.add('show');
     }
     const dark=mode==='event'?.52:mode==='crew'?.5:1, shine=mode==='event'?smooth(2.1,3.4,still?9:age):0;
     house=still?dark:house+(dark-house)*(1-exp(-dt*3.2));

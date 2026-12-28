@@ -144,6 +144,13 @@ uniform vec2 screen;                  // height in pixels, width over height
 uniform float zoom, time, spread, gain, level, mirror;
 uniform int kind;                     // 0 object, 1 particle track, 2 light cone
 out vec3 tint;
+// Where a ray of the light cone meets the wall. The shader for the tank lights the same circle.
+vec3 landing(float turnTo,float slope){
+  vec3 axis=normalize(vec3(wall.x,0.,wall.z)), side=vec3(axis.z,0.,-axis.x);
+  vec3 from=wall-axis*spread, d=axis+slope*(side*cos(turnTo)+vec3(0.,sin(turnTo),0.));
+  float a=dot(d.xz,d.xz), b=dot(from.xz,d.xz);
+  return from+d*(sqrt(b*b+a*(16.7*16.7-dot(from.xz,from.xz)))-b)/a;
+}
 void main(){
   float r=extra.y, glow=extra.x*gain, size=.02+.018*r;
   vec3 p;
@@ -161,10 +168,7 @@ void main(){
     float s=k*k*(3.-2.*k);
     vec3 start=source;
     if(spread>0.){
-      float turnTo=fract(r*13.7)*6.2832, wide=spread*(.93+.14*fract(r*5.1));
-      vec3 out_=normalize(vec3(wall.x,0.,wall.z)), side=vec3(out_.z,0.,-out_.x);
-      start=wall+side*cos(turnTo)*wide+vec3(0.,sin(turnTo)*wide,0.);
-      start.xz*=16.6/length(start.xz);
+      start=landing(fract(r*13.7)*6.2832,.83+.1*fract(r*5.1));
     }
     p=mix(start,home,s);
     float air=s*(1.-s)*4.;
@@ -179,9 +183,8 @@ void main(){
     glow*=exp(-max(0.,time-.35)*3.2)*(.35+1.4*smoothstep(.75,1.,at.x));
     size=(.05+.05*r)*min(1.,turn.w*2.);
   }else{
-    float a=at.x*6.2832, k=clamp(time/.5,0.,1.);
-    vec3 out_=normalize(vec3(wall.x,0.,wall.z)), side=vec3(out_.z,0.,-out_.x);
-    vec3 rim=wall+(side*cos(a)+vec3(0.,sin(a),0.))*spread*(.95+.1*at.y);
+    float k=clamp(time/.5,0.,1.);
+    vec3 rim=landing(at.x*6.2832,.85+.06*at.y);
     p=mix(centre,rim,max(0.,k-.16*at.z*at.z));
     glow*=(1.-smoothstep(.85,1.,k))*smoothstep(0.,.08,k)*.8;
     size=.05;
@@ -226,7 +229,8 @@ void main(){
   gl.bindVertexArray(null);
   const leans=[[-.62,.29,0],[.33,.3,.5],[.33,.14,0],[-.46,.36,-.42],[-.39,.7,0],[0,0,0],[0,0,0]];
 
-  // items: {kind, shape, centre, size, time, source, wall, spread, gain, sway, reflect}
+  // items: {kind, shape, centre, size, time, source, wall, spread, gain, sway, lean, reflect}
+  // spread is the distance from the wall to the event that lit it.
   return (items,{eye,look,zoom,level})=>{
     if(!items.length)return;
     gl.useProgram(program);

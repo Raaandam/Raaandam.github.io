@@ -67,7 +67,7 @@ body[data-mode=event] #shading{background:linear-gradient(90deg,#02090ce6,#02090
 #menu>:is(:hover,:focus-visible){color:var(--accent)}
 #menu>:focus-visible{outline-width:2px;outline-offset:2px}
 #project{position:absolute;left:calc(var(--margin) * 1.46);top:50%;width:min(36vw,580px);max-height:72vh;overflow:auto;scrollbar-width:none;transform:translateY(-50%);opacity:0;visibility:hidden}
-#project.show{opacity:1;visibility:visible;transition:opacity .8s}
+#project.show{opacity:1;visibility:visible;pointer-events:auto;overscroll-behavior:contain;transition:opacity .8s}
 #project a{pointer-events:auto}
 #project h2{font-size:min(5.6vw,10vh);line-height:1;letter-spacing:-.055em;word-spacing:.045em;font-weight:530;text-wrap:balance;padding-bottom:.06em}
 #project p{font-size:clamp(16px,1.28vw,23px);max-width:26em;margin-top:clamp(14px,2.5vh,26px);text-shadow:0 0 10px #02090c}
