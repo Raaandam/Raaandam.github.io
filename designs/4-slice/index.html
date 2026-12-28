@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mayank Sharma, in cross-section</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Onest:wght@450;700&display=swap" rel="stylesheet">
+<style>
+:root{--bed:#cdbdf5;--ox:#4d0a22;--lime:#d8ff3e}*{box-sizing:border-box;min-width:0}
+html{background:var(--bed)}body{margin:0;color:var(--ox);font:450 18px/1.5 Onest,"Segoe UI",sans-serif;overflow-x:clip}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:pan-y}
+main{position:relative;z-index:1;pointer-events:none}main a,main button{pointer-events:auto}
+section{min-height:128svh;display:flex;align-items:center;padding:0 max(4.5vw,20px)}section{scroll-margin-top:-14svh}section:first-child{min-height:114svh}section:last-child{min-height:100svh}
+section>div{width:min(29vw,400px)}h1,h2{font:400 clamp(38px,4.1vw,64px)/1 "Bagel Fat One",Impact,sans-serif;margin:0}p{margin:.8em 0 0}
+a{color:inherit;font-weight:700;text-decoration-thickness:2px;text-underline-offset:4px}:focus-visible{outline:3px solid var(--ox);outline-offset:4px}
+.go{display:inline-block;margin-top:20px;background:var(--ox);color:#fff;padding:13px 22px;border-radius:99px;text-decoration:none}
+.gauge{position:fixed;z-index:3;right:max(2vw,14px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column-reverse;gap:0}
+.gauge a{display:flex;align-items:center;justify-content:flex-end;height:min(6.6vh,46px);gap:10px;text-decoration:none;font-size:15px}
+.gauge a:after{content:"";width:34px;height:7px;border-radius:9px;background:var(--ox);opacity:.35}.gauge a[aria-current=true]:after{background:var(--ox);opacity:1;width:54px;height:13px}
+.gauge span{opacity:0;background:var(--bed);padding:2px 8px;border-radius:6px}.gauge a:hover span,.gauge a:focus span,.gauge a[aria-current=true] span{opacity:1}
+.layer{position:fixed;z-index:3;left:max(4.5vw,20px);bottom:22px;font-weight:700;background:var(--lime);padding:9px 16px;border-radius:99px;font-variant-numeric:tabular-nums}
+.no main{background:var(--bed)}
+@media(max-width:800px){section{align-items:flex-end;padding-bottom:40px;scroll-margin-top:-28svh}section>div{width:100%;background:var(--bed);padding:16px 18px;border-radius:22px;margin-right:34px}h1,h2{font-size:36px}body{font-size:17px}p{margin-top:.55em}.gauge{top:32%;right:8px}.gauge span{display:none}.gauge a{height:30px}.gauge a:after{width:18px}.gauge a[aria-current=true]:after{width:28px}.layer{bottom:auto;top:16px}}
+</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main id="m"></main><nav class="gauge" id="g" aria-label="Heights"></nav><div class="layer" id="l">Layer 1</div>
+<script>{
+const $=i=>document.getElementById(i),MASK="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOIAAAEAAQAAAACGkJdHAAAFkElEQVR4nNVZzY7kNBD+7LSmIzGicxykkTqPME9A+1H2ETjuiTEgwZVH4EGQNhyQ5jhvQBYh7V6QgrQSvat0ioP/ymUnaHcWED5MJ/nyVZWryuWKB0hj/9mA9XGgUTzR7LpDt4H2aDdQg51AFbum/DbnCkSgGoBdRaVSYdUm2gIwm9z+AyV3T7Cqwn8v7n+B9k/gmq33FBHR+cMk195Lz3bxz/tL3kbbysv/WoxWV5lw4kfUK6tChUub6KrNXUVyepkq5MjdV6gJvdlEn7mfoapXLe73kuWOFr9NVXKk2KreMMwm2m+i3SbabqKooZFSne82dxvtnsDtq69/DKtMeKBqaBoWAHCXPaM4LAA0xLlMngGAWyeilNwDMQf9aJLk0Ska6tzOKVpB+VP/y6LaoiiI+6T3DOBA2YxK3XYdFfpF0ei9U+pcs2rVBCA4pcJdktfLivSJsho+DQW6ADuYa9SLOSyAuzsAVxWrzqdoHePG+Y6ZFCH5PGW3Hu387ZRquEloj+rQ6UUA6OYaGsb1UhORsjleDRX0nKHSV6kQ19CqzZuo4i6scad1CYroO8rGmYCQ9Rp4l7//8CKT7FZ1HOZFum6IcOSCZ9wmbtGkzviNSyaJZzMSsTnnaB5XyfUvX/ztBABq0PG2BwC0wBt4v2oWBRM0/G59Tdl5tA1B0ADwvV/5Nx7tggAFAH9YN7++iO8CAINz+uDRHtn2+PDg5QTunf+9B4C3xtsQJYf1bqMRO7aXlQnWYigeDnG1dmVOmjFe9szPKcRhkZowjXuaDr52H2jyKC1IUfDK4vJWSJKjuhhojXeFVamc3uKc0C6adO2unuHRQycafMJOjd+vFC1Br8nqynMAuMLXyaqB6d7PAFqyzFfGW7UD0ExA9w6V1d0CwAHoX0fUpuB3XhFzOFGoOr7ITuA1VvRVaFVCFWRD5yMWuTmq9cLRkFY+RGo3c1TO256zp2I8SxwCvhT6b5hEm6Yy+oupKnnKTPfi4uZUaf1PFLaruaFjaiykZL1cmGzvslSuaMf6bMcdebmaJTrFJ0tW2HRpKQEh+0VVqWbhcYptAYB7IjryGaVZjI43ZZLiuOU3oSLF1dVYjHH+ZXy/YGp01BbGNQAsvN8wha41ycqeozdFbQ+Csn3BDozcb0lGB4SiEFYKa87aObq50rfvxKaosl1waWjCYYpcLZuVx3Wr1BK9U1tHNuxoDhUbLM0ZKvZXE+eggbITfQ6eLYcl29cnAKcxcruKaUlyv2TzTcdN2psxMHQH8GyhhX1NEM0AeM+v5NeJSj1//u2ZFLqxJ/oqa4GAferq27IZYf45pQIcuMe0iIk3ig49zRwdBOoPdnTta92yWRyJ6GXGnU9+I/UpladIM6TVbUpnJDcrIqI/SQzrMDQzgLNID9JBMpA3X78iVjTtosmpv1jXYwHQDkg5O2D4geXcgdnyiugbQkMhKDpLuRFYgIt5G1E+fnSx/Kmtohbr9QeXBcDPa+hMyKeeoa/FLgzNV8Eo9tmcKzCBWtn5c7TsoTV7vfy+EVVlWkfLDpuj5ebK0WkTHQu6ZgyzxX1bvqKTsAcAxZeh8iXscwBoYicaRipwwCFHtUuX2hGiQwcAU/UgENott7HOhftu3vtSsC/0tsAlBUCeX3XAm523S4TJVYbHNjr0SqAGF9PFB+Vpz8z9Z3PhRDPu/b9S9iT/p0K0KEood5vGPaC+Bbqg+kpQiV75en9M8UhW4cZf9QDwqUQBQI0+MRS3mtU3X2DSmtD8bKqDGDxj+75AGdwZiaomhWUOFS+dybBlGcvhGLmqcipBRc+dqcMWGqNYR00Q0tS+qYNiXfmPU1Ksq2sALyf3e5J7Tbbl3K+gm18TWzP6n6K7v+eq+pGJP5b/B222T+AOT+BuAn8BUcjxugxCngAAAAAASUVORK5CYII=";
+const S=[
+{id:'mayank',n:'Mayank',w:'MAYANK',h:`<h1>Mayank Sharma</h1><p>This is one solid object, and you can only see where it's cut. Scroll to move the cut.</p><p>I study physics and mechanical engineering at BITS Pilani. I'm also an intern at its Autonomous Vehicles Lab.</p>`},
+{id:'chair',n:'The Fourth Chair',w:'chairs',h:`<h2>The Fourth Chair</h2><p>A mystery game set in one house. Your father has died, you're listing his things, and there is one chair too many.</p><p>You walk into five home videos and change what happened. It has four endings.</p><a class="go" href="../assets/fourth-chair.html">Play it</a>`},
+{id:'brake',n:'The brake',w:'STOP',h:`<h2>A vehicle that stops itself</h2><p>At the lab I work on emergency braking for a full-size self-driving vehicle, using a camera, lidar and radar together.</p><p>It follows AIS-185, India's standard for automatic emergency braking. The hard part is not braking for trees.</p>`},
+{id:'muon',n:'Muons',w:'rings',h:`<h2>Muons in a water tank</h2><p>I simulate cosmic-ray muons crossing a tank 39 metres wide, in ordinary water and in heavy water. They break oxygen apart, and the pieces can pass for solar neutrinos.</p><p><a href="https://github.com/Raaandam/Muon-spallation-through-water-on-Geant4-">Muon code</a> and <a href="https://github.com/Raaandam/Cherenkov-Radiation-GEANT4-Sim-">Cherenkov code</a></p>`},
+{id:'chess',n:'Talficer Chess Club',w:'knight',h:`<h2>Talficer Chess Club</h2><p>A computer that plays chess like a person of your level, then sticks to one idea for a whole game so you can practise it.</p><p>It works today and a coach is testing it. The site isn't public yet.</p>`},
+{id:'apps',n:'Phone apps',w:'bar',h:`<h2>Two quiet apps</h2><p><a href="https://github.com/Raaandam/LiftLog">LiftLog</a> records workouts on Android and never asks for the internet.</p><p><a href="https://github.com/Raaandam/booklog">Booklog</a> keeps a short summary of every chapter you read.</p>`},
+{id:'statue',n:'The statue',w:'statue',h:`<h2>A five-foot Hanuman</h2><p>Designed to be 3D printed in pieces, exactly like the object you're cutting now. Steel pipes run up both legs and twenty concrete pavers hold down the base.</p><p>The model is finished. The printer hasn't started.</p>`},
+{id:'cells',n:'Batteries',w:'cells',h:`<h2>Batteries</h2><p>When will a cell <a href="https://github.com/Raaandam/li-ion-cycle-life-prediction">wear out</a>? How big should a <a href="https://github.com/Raaandam/ev-2w-pack-sizing">scooter pack</a> be? Does a <a href="https://github.com/Raaandam/bess-sizing-dispatch">factory battery</a> pay for itself?</p><p>I wrote one small tool for each question.</p>`},
+{id:'write',n:'Write to me',w:'HELLO',h:`<h2>That's the top</h2><p><a href="mailto:f20221309@pilani.bits-pilani.ac.in">f20221309@pilani.bits-pilani.ac.in</a></p><p><a href="https://github.com/Raaandam">GitHub</a> and <a href="https://www.linkedin.com/in/mayank-sharma-278821403/">LinkedIn</a></p><a class="go" href="#mayank">Back to the first layer</a>`}];
+const N=S.length;$('m').innerHTML=S.map(s=>`<section id="${s.id}"><div>${s.h}</div></section>`).join('');$('g').innerHTML=S.map(s=>`<a href="#${s.id}"><span>${s.n}</span></a>`).join('');
+const secs=[...$('m').children],marks=[...$('g').children];
+const at=()=>{const y=scrollY+innerHeight/2,c=secs.map(s=>s.offsetTop+s.offsetHeight/2);if(y<=c[0])return Math.max(-.2,(y-c[0])/c[0]*.2);for(let i=0;i<N-1;i++)if(y<c[i+1])return i+(y-c[i])/(c[i+1]-c[i]);return N-1};
+const W=512,H=256;
+function shape(x,s,img){x.setTransform(1,0,0,1,0,0);x.fillStyle='#000';x.fillRect(0,0,W,H);x.fillStyle=x.strokeStyle='#fff';x.lineJoin='round';const C=(a,b,r)=>{x.beginPath();x.arc(a,b,r,0,7);x.fill()},RR=(a,b,w,h,r)=>{x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};
+ if(s==='chairs'){C(256,128,50);for(let i=0;i<4;i++){x.setTransform(1,0,0,1,256,128);x.rotate(i*Math.PI/2+.35);RR(-29,-112,58,48,9);x.fillStyle='#000';RR(-29,-101,58,6,0);x.fillStyle='#fff'}}
+ else if(s==='rings'){[[108,20],[72,15],[40,11]].forEach(([r,w])=>{x.lineWidth=w;x.beginPath();x.arc(256,128,r,0,7);x.stroke()});C(256,128,12)}
+ else if(s==='knight'){x.setTransform(.66,0,0,.66,124,-6);x.fill(new Path2D('M92 368h224q4-98-24-158-32-66-102-78l-14-44-28 50q-46 36-66 102l24 34 38-8 26-26 38-4q-22 60-76 86-28 16-40 46z'));x.fillStyle='#000';C(172,188,13)}
+ else if(s==='bar'){RR(60,116,392,24,10);RR(88,40,44,176,14);RR(140,66,32,124,12);RR(380,40,44,176,14);RR(340,66,32,124,12)}
+ else if(s==='statue')x.drawImage(img,256-img.width/2,H-img.height);
+ else if(s==='cells'){for(let r=0;r<3;r++)for(let k=0;k<(r%2?6:5);k++)C(256+(k-(r%2?2.5:2))*76,128+(r-1)*68,34);x.fillStyle='#000';for(let r=0;r<3;r++)for(let k=0;k<(r%2?6:5);k++)C(256+(k-(r%2?2.5:2))*76,128+(r-1)*68,9)}
+ else{let f=200;x.textAlign='center';x.textBaseline='alphabetic';do{f-=4;x.font=`${f}px "Bagel Fat One",Impact,sans-serif`}while(x.measureText(s).width>484);const m=x.measureText(s);x.fillText(s,256,128+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)}}
+function edt(g){const n=Math.max(W,H),f=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);const L=(o,st,m)=>{for(let q=0;q<m;q++)f[q]=g[o+q*st];let k=0;v[0]=0;z[0]=-1e20;z[1]=1e20;for(let q=1;q<m;q++){let s;do{const r=v[k];s=(f[q]-f[r]+q*q-r*r)/(q-r)/2}while(s<=z[k]&&--k>-1);k++;v[k]=q;z[k]=s;z[k+1]=1e20}k=0;for(let q=0;q<m;q++){while(z[k+1]<q)k++;const r=v[k];g[o+q*st]=f[r]+(q-r)**2}};
+ for(let x=0;x<W;x++)L(x,W,H);for(let y=0;y<H;y++)L(y*W,1,W)}
+const FS=`#version 300 es
+precision highp float;precision highp sampler3D;
+uniform sampler3D V;uniform vec2 R;uniform float h,t,phi,yaw,zoom,N;uniform vec2 off;out vec4 O;
+const vec3 bed=vec3(.804,.741,.961);
+float ez(float z){z=clamp(z,0.,N-1.);float f=fract(z);return floor(z)+smoothstep(.27,.73,f);}
+float D(vec3 p){vec2 q=vec2(p.x/4.+.5,p.y/2.+.5);vec2 c=clamp(q,.004,.996);float o=length((q-c)*vec2(4.,2.));return (.5-texture(V,vec3(c.x,c.y,(ez(p.z)+.5)/N)).r)*.8+o;}
+float line(float x,float w,float a){return 1.-smoothstep(w-a,w+a,abs(x));}
+void main(){
+ vec2 u=(gl_FragCoord.xy*2.-R)/R.y;u=(u-off)*zoom;float px=2.*zoom/R.y;
+ float s=sin(phi),c=cos(phi);vec3 dir=vec3(sin(yaw)*c,cos(yaw)*c,-s),rt=vec3(cos(yaw),-sin(yaw),0.),up=cross(rt,dir);
+ vec3 o=vec3(0.,0.,h)+rt*u.x+up*u.y;o+=dir*((o.z-h)/s);
+ float d0=D(o),a=smoothstep(px,-px,d0);vec3 top=vec3(0.),col=bed;
+ if(a<1.){vec3 p=o;bool hit=false;for(int i=0;i<150;i++){float d=D(p);if(d<.004&&p.z<h-.001){hit=true;break;}p+=dir*clamp(d*.42,.009,.13);if(p.z<-.55||h-p.z>4.6)break;}
+  float deep=h-p.z,fog=smoothstep(.6,4.3,deep);
+  if(hit&&p.z>-.5){float e=.02;vec3 n=normalize(vec3(D(p+vec3(e,0,0))-D(p-vec3(e,0,0)),D(p+vec3(0,e,0))-D(p-vec3(0,e,0)),(D(p+vec3(0,0,e))-D(p-vec3(0,0,e)))*.8));
+   float ly=p.z*46.;n.z+=sin(ly*6.2832)*.42*(1.-smoothstep(.25,.6,fwidth(ly)));n=normalize(n);
+   float lit=max(0.,dot(n,normalize(vec3(-.55,-.5,.68)))),rim=max(0.,dot(n,normalize(vec3(.9,-.2,.2))));
+   vec3 b=mix(vec3(.235,.02,.095),vec3(.80,.10,.27),lit);b+=vec3(.36,.22,.55)*rim*.42;b*=mix(.62,1.,smoothstep(0.,.35,deep));col=mix(b,bed,fog);}
+  else{vec3 q=o+dir*((o.z+.5)/s);float sh=h<4.4?smoothstep(.34,-.02,D(vec3(q.xy+vec2(-.12,-.1),0.)))*(1.-smoothstep(1.2,4.3,h+.5)):0.;col=mix(bed,vec3(.58,.48,.80),sh*.75);}}
+ if(a>0.){float lw=.036,w=0.;float k=-d0;float aa=px*1.1;
+  for(int i=0;i<3;i++)w=max(w,line(k-lw*(float(i)+.5)*1.12,lw*.4,aa));
+  float g=21.,z=h*7.;vec2 q=o.xy*g*.5;float gy=sin(q.x)*cos(q.y)+sin(q.y)*cos(z)+sin(z)*cos(q.x);float gl=line(gy/max(length(vec2(dFdx(gy),dFdy(gy)))/px,3.),.013,aa);
+  float inside=smoothstep(lw*3.3,lw*3.5,k);float ink=max(w,gl*inside);
+  vec3 voidc=mix(vec3(.30,.035,.13),vec3(.19,.01,.075),inside);vec3 fil=vec3(1.,.52,.60);
+  vec2 nz=vec2(1.75*sin(t*.83),.72*sin(t*1.9+.6));float hot=exp(-dot(o.xy-nz,o.xy-nz)*9.);fil=mix(fil,vec3(.86,1.,.25),clamp(hot*1.7,0.,1.));
+  top=mix(voidc,fil,ink);}
+ O=vec4(mix(col,top,a),1.);}`;
+(async()=>{
+ const cv=$('c'),gl=cv.getContext('webgl2',{antialias:false,powerPreference:'high-performance'});if(!gl){document.body.classList.add('no');return}
+ const img=new Image();img.src=MASK;await Promise.all([img.decode(),Promise.race([document.fonts.load('80px "Bagel Fat One"','MAYNKSTOPHEL'),new Promise(r=>setTimeout(r,3000))])]);
+ const cc=document.createElement('canvas');cc.width=W;cc.height=H;const x=cc.getContext('2d',{willReadFrequently:true}),vol=new Uint8Array(W*H*N);
+ S.forEach((s,i)=>{shape(x,s.w,img);const d=x.getImageData(0,0,W,H).data,a=new Float64Array(W*H),b=new Float64Array(W*H);for(let j=0;j<W*H;j++){const on=d[j*4]>127;a[j]=on?0:1e12;b[j]=on?1e12:0}edt(a);edt(b);
+  for(let y=0;y<H;y++)for(let X=0;X<W;X++){const j=y*W+X,sd=(Math.sqrt(a[j])-Math.sqrt(b[j]))*4/W;vol[i*W*H+(H-1-y)*W+X]=Math.max(0,Math.min(255,(.5-sd/.8)*255))}});
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o},p=gl.createProgram();
+ gl.attachShader(p,sh(gl.VERTEX_SHADER,`#version 300 es
+void main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
+ gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,W,H,N,0,gl.RED,gl.UNSIGNED_BYTE,vol);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_R,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_3D,k,v);
+ const U={};for(const k of['R','h','t','phi','yaw','zoom','N','off'])U[k]=gl.getUniformLocation(p,k);
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let q=Math.min(devicePixelRatio,1.5),z=at(),mx=0,my=0,sx=0,sy=0,last=0,slow=0,drawn='';
+ addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5}});
+ const frame=now=>{requestAnimationFrame(frame);const dt=now-last;if(document.hidden||dt<15)return;last=now;
+  if(dt>42&&dt<400){if(++slow>12&&q>.6){q*=.82;slow=0}}else slow=Math.max(0,slow-.3);
+  const w=Math.round(innerWidth*q),ht=Math.round(innerHeight*q);if(cv.width!==w||cv.height!==ht){cv.width=w;cv.height=ht}
+  z+=(at()-z)*(calm?1:.13);sx+=(mx-sx)*.07;sy+=(my-sy)*.07;const k=Math.max(0,Math.min(N-1,Math.round(at())));marks.forEach((m,i)=>m.setAttribute('aria-current',i===k));$('l').textContent='Layer '+(Math.round((z+.5)*46)).toLocaleString('en-IN')+' of 391';
+  const key=[w,ht,z.toFixed(4)].join();if(calm&&key===drawn)return;drawn=key;
+  const m=innerWidth<=800,as=w/ht;gl.viewport(0,0,w,ht);gl.uniform2f(U.R,w,ht);gl.uniform1f(U.h,z);gl.uniform1f(U.t,calm?1:now/1000);gl.uniform1f(U.N,N);gl.uniform1f(U.phi,.94-sy*.5);gl.uniform1f(U.yaw,-.22+sx*.75);
+  gl.uniform1f(U.zoom,m?4.5/(2*as):4.05/(2*as*.63));gl.uniform2f(U.off,m?-.04*as:as*.27,m?.46:.2);gl.drawArrays(gl.TRIANGLES,0,3)};
+ requestAnimationFrame(frame);
+})();
+}</script></body></html>
