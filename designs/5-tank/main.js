@@ -36,11 +36,11 @@
   }
   start();
 
-  let mode, active=-1, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0;
+  let mode, active=-1, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0, startedAt=0;
   // How high the visitor is, from 0 at the water to 1 overhead. The camera eases towards the goal.
-  let rise=0, riseGoal=0, lift=0, liftGoal=0, spin=0, pushed=0, calling=0;
+  let rise=0, riseGoal=0, lift=0, liftGoal=0, spin=0, pushed=0;
   let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, focusOn=-1, eventAt=-99, told=false, house=1, beam=0;
-  let hoist=0, quality=.8, pace=.033, checked=0;
+  let hoist=0, quality=1, pace=.033, checked=0;
 
   // ---- camera
   function aim(eye,at,zoom,right=0,down=0){
@@ -242,7 +242,8 @@
     const t=ms*.001;
     if(document.hidden||!draw)return;
     const still=calm.matches;
-    if(!still&&!drag&&!move&&t-last<.03){wake();return}
+    if(!startedAt){startedAt=t;last=t}
+    if(!still&&!drag&&!move&&t>startedAt&&t-last<.03){wake();return}
     const dt=min(.1,t-last);
     last=t;
     updateCam(t);
@@ -252,7 +253,6 @@
       cam=pose();
     }
     const lit=el=>el.matches(':hover,:focus-visible')?1:0;
-    calling+=(lit($('hail'))-calling)*ease;
     // The globes are winched up out of the way while the crew or a project has the stage.
     hoist+=((mode==='crew'||mode==='event'?1:0)-hoist)*(still?1:1-exp(-dt*2.2));
     for(const g of globes){g.bright+=(lit(g.tag)-g.bright)*ease;g.at[1]=g.home+hoist*14}
@@ -266,18 +266,17 @@
     const dark=mode==='event'?.52:mode==='crew'?.5:1, shine=mode==='event'?smooth(2.1,3.4,still?9:age):0;
     house=still?dark:house+(dark-house)*(1-exp(-dt*3.2));
     beam=still?shine:beam+(shine-beam)*(1-exp(-dt*6));
-    // Draw fewer pixels when this computer cannot hold about 27 frames a second.
-    if(!still&&t>1.5){
-      pace+=(dt-pace)*.1;
-      if(pace>.037&&quality>.4&&t-checked>.4){quality*=.85;checked=t;pace=.033}
+    // Wait until startup settles before adjusting resolution, and ignore single-frame tab hiccups.
+    if(!still&&t-startedAt>2.5&&dt<.08){
+      pace+=(dt-pace)*.08;
+      if(pace>.042&&quality>.6&&t-checked>1.){quality=max(.6,quality*.88);checked=t;pace=.033}
     }
-    const pixels=(move||drag?1240000:2300000)*quality;
+    const pixels=(move||drag?3200000:4600000)*quality;
     const ratio=min(devicePixelRatio,Math.sqrt(pixels/(innerWidth*innerHeight)),2);
     const dir=point(cam.yaw,sin(cam.pitch),cos(cam.pitch));
     draw({water,w:Math.round(innerWidth*ratio),h:Math.round(innerHeight*ratio),t:still?0:t,zoom:cam.zoom,eye:cam.eye,dir,target,
       age:sent<0?-1:still?.55:t-sent,strength:1,house,reach,beam:[...colossus,beam]});
-    const pulse=mode==='crew'?1:mode==='event'?.35:.3+.9*calling;
-    bodies({eye:cam.eye,look:dir,zoom:cam.zoom,level:water,t:still?0:t,house,glow:pulse,beam:[...colossus,beam],boat,globes});
+    bodies({eye:cam.eye,look:dir,zoom:cam.zoom,level:water,t:still?0:t,house,beam:[...colossus,beam],globes});
     light(glowing(t),{eye:cam.eye,look:dir,zoom:cam.zoom,level:water});
     overlay();
     if(!still||move)wake();
@@ -375,7 +374,7 @@
     e.preventDefault();
     climb(-e.deltaY*(e.deltaMode===1?.034:.00105));
   },{passive:false});
-  addEventListener('resize',()=>{quality=.8;move=null;hang();cam=pose();wake()});
+  addEventListener('resize',()=>{quality=1;move=null;hang();cam=pose();wake()});
   document.addEventListener('visibilitychange',wake);
   calm.addEventListener('change',wake);
   tank.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null;home();document.body.classList.add('static');$('list').hidden=false});
