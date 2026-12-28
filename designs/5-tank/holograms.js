@@ -110,8 +110,8 @@ function holograms(canvas){
       if(!on(x,y))continue;
       const edge=!(on(x-1,y)&&on(x+1,y)&&on(x,y-1)&&on(x,y+1));
       const u=(x+.5)/n*1.7-.85,v=.85-(y+.5)/n*1.7;
-      if(edge)for(let k=0;k<7;k++)points.push([u,v,-.09+k*.03,k%6?.4:1,random()]);
-      else if(random()<.42)points.push([u,v,.09,.3,random()]);
+      if(edge)for(let k=0;k<3;k++)points.push([u,v,-.02+k*.02,k===1?1:.5,random()]);
+      else if(random()<.42)points.push([u,v,0,.3,random()]);
     }
   }
   function github(){
@@ -198,7 +198,7 @@ void main(){
   vec3 v=p-eye;
   vec3 right=normalize(vec3(look.z,0.,-look.x)), up=cross(look,right);
   float depth=dot(v,look);
-  gl_Position=vec4(2.*dot(v,right)/(zoom*screen.y),2.*dot(v,up)/zoom,0.,depth);
+  gl_Position=vec4(2.*dot(v,right)/(zoom*screen.y),2.*dot(v,up)/zoom,depth-.2,depth);
   float px=size*screen.x/(zoom*max(.1,depth));
   gl_PointSize=clamp(px*2.2,1.6,14.);
   glow*=min(1.,px*2.2/1.6);
@@ -236,6 +236,7 @@ void main(){
     gl.useProgram(program);
     gl.bindVertexArray(state);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    gl.enable(gl.DEPTH_TEST);gl.depthMask(false);
     gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.look,look);
     gl.uniform1f(u.zoom,zoom);gl.uniform1f(u.level,level);
     gl.uniform2f(u.screen,canvas.height,canvas.width/canvas.height);
@@ -254,7 +255,7 @@ void main(){
       gl.drawArrays(gl.POINTS,first,count);
       if(it.reflect){gl.uniform1f(u.mirror,1);gl.drawArrays(gl.POINTS,first,count)}
     }
-    gl.disable(gl.BLEND);
+    gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
     gl.bindVertexArray(null);
   };
 }

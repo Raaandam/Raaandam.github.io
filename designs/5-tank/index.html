@@ -9,18 +9,21 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="detector.js"></script>
   <script defer src="holograms.js"></script>
+  <script defer src="crew.js"></script>
+  <script defer src="figures.js"></script>
   <script defer src="main.js"></script>
 </head>
 <body>
   <main id="stage">
-    <canvas id="tank" aria-label="A 360 degree view inside a water Cherenkov detector. Drag to turn. Click the wall to send a pulse."></canvas>
+    <canvas id="tank" aria-label="A 360 degree view inside a water Cherenkov detector. Drag to turn, scroll to go up and down, and click the wall to send a pulse."></canvas>
     <div id="shading"></div>
     <section id="intro">
       <h1>Mayank<br>Sharma<span>.</span></h1>
       <p>I study physics and mechanical engineering at BITS Pilani. I enjoy figuring out how things work and writing software to build what I need.</p>
     </section>
-    <button id="hail"><span>Explore projects with the crew</span></button>
-    <nav id="menu" aria-label="Projects and links"></nav>
+    <button id="hail" aria-label="Open the project menu on the boat"></button>
+    <nav id="links" aria-label="Links"></nav>
+    <nav id="menu" aria-label="Projects"></nav>
     <article id="project" aria-live="polite"></article>
     <header>
       <button id="home" aria-label="Mayank Sharma, home">
@@ -36,6 +39,8 @@
       <div id="tips">
         <span><svg viewBox="0 0 24 24"><path d="M8 6Q3 7 2 12q1 5 10 5t10-5q-1-5-8-6m2-3-3 3 3 3M8 14l3 3-3 3"/></svg>Drag to look around</span>
         <b></b>
+        <span><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></svg><span class="click">Scroll</span><span class="tap">Swipe</span> to go up and down</span>
+        <b></b>
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="11 3.14"/></svg><span class="click">Click</span><span class="tap">Tap</span> to pulse</span>
       </div>
       <button id="back"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span></span></button>
@@ -46,6 +51,7 @@
         </button>
       </div>
     </footer>
+    <p id="note" role="status"></p>
     <div id="gauge">
       <input id="elevation" type="range" aria-label="Height above water in metres" aria-orientation="vertical" min="1.3" max="19.4" value="19.4" step="0.1">
       <div id="ruler"><div id="pointer"><span id="height"></span></div></div>

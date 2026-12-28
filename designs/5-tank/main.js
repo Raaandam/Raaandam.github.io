@@ -10,30 +10,37 @@
   const point = (a,y,r=radius) => [r*sin(a),y,r*cos(a)];
   const seconds = () => performance.now()/1000;
 
-  // The last two items are the GitHub and LinkedIn links.
-  const items=[...document.querySelectorAll('#list article'),...document.querySelectorAll('#list>p a')].map((el,i)=>{
-    const link=i>4, tag=document.createElement(link?'a':'button');
+  const items=[...document.querySelectorAll('#list article')].map((el,i)=>{
+    const tag=document.createElement('button');
     tag.innerHTML='<span></span>';
-    tag.firstChild.textContent=link?el.textContent:el.querySelector('h2').textContent;
-    if(link){tag.href=el.href;tag.target='_blank';tag.rel='noopener'}
-    else tag.onclick=()=>detect(i);
+    tag.firstChild.textContent=el.querySelector('h2').textContent;
+    tag.onclick=()=>detect(i);
     $('menu').append(tag);
-    return {el,tag,link,glow:0};
+    return {el,tag,glow:0};
+  });
+  // GitHub and LinkedIn sit in glass globes on cables, like the light sources lowered into real detectors.
+  const globes=[...document.querySelectorAll('#list>p a')].map((el,i)=>{
+    const tag=el.cloneNode();
+    tag.append(Object.assign(document.createElement('span'),{textContent:el.textContent}));
+    $('links').append(tag);
+    return {tag,shape:5+i,at:[0,0,0],bright:0};
   });
 
   const tank=$('tank');
-  let draw,light;
+  let draw,light,bodies;
   function start(){
-    try{draw=detector(tank);light=draw&&holograms(tank)}
+    try{draw=detector(tank);light=draw&&holograms(tank);bodies=draw&&figures(tank)}
     catch(error){console.warn(error);draw=null}
     document.body.classList.toggle('static',!draw);
     $('list').hidden=!!draw;
   }
   start();
 
-  let mode, active=-1, low=false, freeCam, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0;
+  let mode, active=-1, orbit=0, tilt=0, cam, move, drag, frameId=0, last=0;
+  // How high the visitor is, from 0 at the water to 1 overhead. The camera eases towards the goal.
+  let rise=0, riseGoal=0, lift=0, liftGoal=0, spin=0, pushed=0, calling=0;
   let target=[0,0,0], sent=-10, reach=3.36, menuAt=0, focusOn=-1, eventAt=-99, told=false, house=1, beam=0;
-  let quality=1, pace=.033, checked=0;
+  let hoist=0, quality=.8, pace=.033, checked=0;
 
   // ---- camera
   function aim(eye,at,zoom,right=0,down=0){
@@ -41,22 +48,22 @@
     const x=at[0]-eye[0],z=at[2]-eye[2],aspect=innerWidth/innerHeight;
     return {eye,yaw:atan2(x,z)-Math.atan(right*zoom*aspect),pitch:atan2(at[1]-eye[1],hypot(x,z))-Math.atan(down*zoom),zoom};
   }
-  function overview(bottom=low){
+  function overview(bottom){
     const mobile=small(),aspect=innerWidth/innerHeight;
-    if(bottom)return {eye:[13,water+1.3,0],yaw:mobile?-.765:-1.22,pitch:mobile?.17:.27,zoom:mobile?1.66:clamp(2.23/aspect,1.1,1.72)};
-    return {eye:[15.35,12,0],yaw:mobile?-1.035:-1.35,pitch:mobile?-1.16:-.675,zoom:mobile?2.45:clamp(2.36/aspect,1.12,1.7)};
+    if(bottom)return mobile?aim([13,water+1.3,0],[boat[0],water+1,boat[2]],1.9,0,.1)
+      :{eye:[13,water+1.3,0],yaw:-1.22,pitch:.27,zoom:clamp(2.23/aspect,1.1,1.72)};
+    return {eye:[15.35,12,0],yaw:mobile?-1.035:-1.35,pitch:mobile?-1.0:-.675,zoom:mobile?2.45:clamp(2.36/aspect,1.12,1.7)};
   }
   // A few metres from the crew, low over the water.
-  const beside=()=>aim([10.1,-5.3,2.9],[boat[0],small()?-3:-3.7,boat[2]],small()?1.75:clamp(1.8/(innerWidth/innerHeight),1.05,1.4));
+  const beside=()=>aim([8.7,-5.5,4.5],[boat[0],small()?-3.6:-4.35,boat[2]],small()?1.75:clamp(1.8/(innerWidth/innerHeight),1.05,1.4));
   // Across the tank, as far from the crew as the wall allows.
   const colossus=[4.2,.3,6.2], impact=point(-.12,2.4);
-  const across=()=>aim([13.3,-3.4,-9],colossus,small()?1.95:clamp(2.35/(innerWidth/innerHeight),1.25,1.75),small()?0:.19,small()?.2:0);
+  const across=()=>aim([13.3-lift*1.5,-3.4+lift*17,-9+lift*1.5],colossus,small()?1.95:clamp(2.35/(innerWidth/innerHeight),1.25,1.75),small()?0:.19,small()?.2:0);
   function pose(){
-    if(mode==='free'&&freeCam){
-      const {eye:[x,y,z],yaw,pitch,zoom}=freeCam;
-      return {eye:[x*cos(orbit)+z*sin(orbit),y,z*cos(orbit)-x*sin(orbit)],yaw:yaw+orbit,pitch:clamp(pitch+tilt,-1.49,1.49),zoom};
-    }
-    return mode==='crew'?beside():mode==='event'?across():overview();
+    if(mode==='crew'){const c=beside();return {...c,yaw:c.yaw+orbit,pitch:c.pitch+tilt}}
+    if(mode==='event')return across();
+    const {eye:[x,y,z],yaw,pitch,zoom}=between(overview(true),overview(false),rise);
+    return {eye:[x*cos(orbit)+z*sin(orbit),y,z*cos(orbit)-x*sin(orbit)],yaw:yaw+orbit,pitch:clamp(pitch+tilt,-1.49,1.49),zoom};
   }
   function fly(duration=1.15,sudden=false){
     const to=pose();
@@ -114,16 +121,14 @@
     $('project').inert=mode!=='event';
     $('project').classList.remove('show');
     $('back').lastChild.textContent=mode==='event'?'Back to the crew':'Home';
-    $('ride').querySelector('span').textContent=low?'Overhead':'Water level';
-    $('ride').classList.toggle('up',low);
   }
   function home(){
-    low=false;orbit=tilt=0;active=-1;freeCam=null;
-    setMode('home');fly();
+    orbit=tilt=rise=riseGoal=0;active=-1;
+    setMode('home');fly(mode==='crew'?1.2:1.5);
   }
   function crew(){
     const from=active;
-    active=-1;low=true;freeCam=null;
+    active=-1;orbit=tilt=rise=riseGoal=0;
     setMode('crew');
     menuAt=seconds()+(from<0?1.05:.55);
     fly(from<0?1.75:1.3);
@@ -132,7 +137,7 @@
   // The visitor picks a project. The camera falls back, and the detector records an event that builds it.
   function detect(i){
     const again=mode==='event';
-    active=(i+5)%5;low=true;freeCam=null;
+    active=(i+5)%5;lift=liftGoal=spin=0;
     setMode('event');
     eventAt=seconds()+(again?-1:.12);told=false;
     $('project').replaceChildren(...[...items[active].el.children].map(n=>n.cloneNode(true)));
@@ -140,52 +145,45 @@
     fly(1.75,true);
     $('back').focus({preventScroll:true});
   }
+  // Leave the opening view and look around.
   function free(){
-    if(mode==='free'&&!move&&freeCam)return;
-    low=cam.eye[1]-water<10.35;
-    freeCam=cam;orbit=tilt=0;active=-1;
-    setMode('free');
-    move=null;cam=pose();wake();
+    if(mode==='home')setMode('free');
+    wake();
+  }
+  function climb(by){
+    if(move)return;
+    if(mode==='event'){liftGoal=clamp(liftGoal+by,0,1);return wake()}
+    // Scrolling down at the water brings you to the crew. Scrolling up takes you away again.
+    const end=mode==='crew'?by>0:by<0&&riseGoal===0&&rise<.05;
+    pushed=end?pushed+abs(by):0;
+    if(pushed>.12){pushed=0;return mode==='crew'?home():crew()}
+    if(mode==='crew'||end)return;
+    riseGoal=clamp(riseGoal+by,0,1);free();
   }
   function ride(){
-    low=!low;
-    orbit=tilt=0;freeCam=null;sent=-10;
-    setMode('free');fly(2.85);
+    riseGoal=riseGoal>.5?0:1;tilt=0;free();
   }
-  $('elevation').oninput=e=>{
-    const value=e.target.valueAsNumber;
-    low=value<10.35;
-    setMode('free');
-    move=null;orbit=tilt=0;
-    freeCam=cam=between(overview(true),overview(false),(value-1.3)/18.1);
-    wake();
-  };
+  $('elevation').oninput=e=>{riseGoal=(e.target.valueAsNumber-1.3)/18.1;free()};
 
   // ---- drawing
   const toward=(from,to,k)=>from.map((n,i)=>n+(to[i]-n)*k);
-  const projector=[boat[0]+.1,water+.75,boat[2]];
+  const projector=[boat[0]+.05,water+.47,boat[2]-.04];
   // Where each object floats above the boat. Phones get two rows.
   function place(i){
     const c=beside(),right=[cos(c.yaw),0,-sin(c.yaw)];
-    const mobile=small(), reachX=c.zoom*innerWidth/innerHeight*11.9;
+    const mobile=small(), reachX=c.zoom*innerWidth/innerHeight*9.7;
     let x,y;
-    if(i>4){const s=i*2-11;x=s*(mobile?reachX*.2:min(5,reachX*.29));y=mobile?-4.7:-5.6}
-    else if(mobile){const row=i>2;x=(row?(i-3.5):(i-1))*reachX*.31;y=row?-2.4:i===1?.75:.1}
-    else{x=(i-2)*min(innerHeight<520?4:2.6,reachX*.165);y=-2.2-(i-2)**2*.2}
+    if(mobile){const row=i>2;x=(row?(i-3.5):(i-1))*reachX*.31;y=row?-4.05:i===1?-1.35:-2}
+    else{x=(i-2)*min(innerHeight<520?3.3:2.3,reachX*.17);y=-3.1-(i-2)**2*.17}
     return [boat[0]+right[0]*x,y,boat[2]+right[2]*x];
   }
   function glowing(t){
     const list=[], still=calm.matches;
-    if(mode==='home'||mode==='free'){
-      // From a distance, the crew's projector plays the five objects one at a time.
-      const cycle=t%22.5, age=cycle%4.5;
-      list.push({shape:still?0:Math.floor(cycle/4.5),centre:[boat[0],water+3.1,boat[2]],size:.95,source:projector,time:still?99:age,gain:(still?1:1-smooth(3.8,4.4,age))*1.1,sway:sin(t*.7)*.35,reflect:true});
-    }
     if(mode==='crew'||mode==='event'&&!still&&t-eventAt<.45){
       items.forEach((it,i)=>{
         const lit=mode==='crew'&&it.tag.matches(':hover,:focus-visible');
         it.glow+=(lit-it.glow)*(still?1:.2);
-        let size=(it.link?.36:small()?.74:.86)*(1+.16*it.glow), gain=.8+.8*it.glow, centre=place(i);
+        let size=(small()?.68:.76)*(1+.16*it.glow), gain=.8+.8*it.glow, centre=place(i);
         if(mode==='event'){
           // The chosen object collapses to a point as the camera leaves.
           const k=smooth(0,.3,t-eventAt+.12);
@@ -194,8 +192,8 @@
         }
         const time=still?99:t-menuAt-i*.09;
         if(time<0)return;
-        list.push({shape:i,centre,size,source:projector,time,gain,sway:it.link?sin(t*.6+i)*.3:sin(t*.7+i)*.35*(1-it.glow),reflect:true});
-        list.push({kind:1,centre:toward(centre,projector,it.link?0:.12),source:projector,size:.12+.1*it.glow,time:still?.35:min(.35,time),gain:.24+.3*it.glow});
+        list.push({shape:i,centre,size,source:projector,time,gain,sway:sin(t*.7+i)*.35*(1-it.glow),reflect:true});
+        list.push({kind:1,centre:toward(centre,projector,small()?.05:.12),source:projector,size:.12+.1*it.glow,time:still?.35:min(.35,time),gain:.24+.3*it.glow});
       });
     }
     if(mode==='event'){
@@ -203,24 +201,26 @@
       const vertex=impact.map((n,i)=>i===1?n:n*(1-9/radius));
       if(age>.95&&age<3)list.push({kind:1,source:[vertex[0]*-1.1+3,-4.5,vertex[2]-9],centre:vertex,size:.5,time:age-.95,gain:.8});
       if(age>1.3&&age<2.2)list.push({kind:2,centre:vertex,wall:impact,spread:9,time:age-1.3,gain:1});
-      if(age>2)list.push({shape:active,centre:[colossus[0],colossus[1]+(active===1?1.1:0),colossus[2]],size:5.7,wall:impact,spread:9,time:age-2,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:sin((still?0:t-eventAt)*.45)*.3,reflect:true});
+      if(age>2)list.push({shape:active,centre:[colossus[0],colossus[1]+(active===1?1.1:0),colossus[2]],size:5.7,wall:impact,spread:9,time:age-2,gain:1.15,lean:[.05,.1,0,.12,.62][active],sway:spin+sin((still?0:t-eventAt)*.45)*.3,reflect:true});
     }
+    for(const g of globes)list.push({shape:g.shape,centre:g.at,size:.335,source:g.at,time:99,gain:1.25+.8*g.bright,sway:still?0:sin(t*.5+g.shape*2)*.2});
     return list;
   }
   function overlay(){
-    const at=project([boat[0],water+.5,boat[2]]);
-    const seen=(mode==='home'||mode==='free')&&!move&&at.depth>0&&at.x>30&&at.x<innerWidth-30&&at.y>110&&at.y<innerHeight-60;
-    $('hail').classList.toggle('show',seen);$('hail').inert=!seen;
-    if(seen){
-      // The label moves above the crew when the buttons need the space below them.
-      const above=at.y+at.scale*1.5+44>innerHeight-(small()?90:110);
-      $('hail').classList.toggle('above',above);
-      $('hail').style.transform=`translate(${clamp(at.x,140,innerWidth-140)}px,${above?max(70,at.y-at.scale*4.4-52):at.y+at.scale*1.5}px) translateX(-50%)`;
-    }
+    const near=!move&&(mode==='home'||mode==='free');
+    const cover=(el,at,wide,tall)=>{
+      const p=project(at),on=near&&p.depth>0&&p.x>0&&p.x<innerWidth&&p.y>0&&p.y<innerHeight;
+      el.classList.toggle('on',on);el.inert=!on;
+      if(on){el.style.width=max(48,p.scale*wide)+'px';el.style.height=max(48,p.scale*tall)+'px';el.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`}
+    };
+    cover($('hail'),[boat[0],water+.7,boat[2]],3.8,2.4);
+    globes.forEach(g=>cover(g.tag,g.at,1.05,1.05));
+    $('ride').querySelector('span').textContent=riseGoal>.5?'Water level':'Overhead';
+    $('ride').classList.toggle('up',riseGoal<=.5);
     if(mode==='crew'){
       items.forEach((it,i)=>{
-        const p=project(place(i)),s=p.scale*(it.link?.74:small()?1.3:1.55);
-        it.tag.style.width=max(48,s)+'px';it.tag.style.height=max(48,s*(it.link?1:1.14))+'px';
+        const p=project(place(i)),s=p.scale*(small()?1.2:1.4);
+        it.tag.style.width=max(48,s)+'px';it.tag.style.height=max(48,s*1.14)+'px';
         it.tag.style.transform=`translate(${p.x}px,${p.y}px) translate(-50%,-50%)`;
       });
       const ready=calm.matches||seconds()>menuAt+.7;
@@ -246,6 +246,16 @@
     const dt=min(.1,t-last);
     last=t;
     updateCam(t);
+    const ease=still?1:1-exp(-dt*7);
+    if(!move){
+      rise+=(riseGoal-rise)*ease;lift+=(liftGoal-lift)*ease;
+      cam=pose();
+    }
+    const lit=el=>el.matches(':hover,:focus-visible')?1:0;
+    calling+=(lit($('hail'))-calling)*ease;
+    // The globes are winched up out of the way while the crew or a project has the stage.
+    hoist+=((mode==='crew'||mode==='event'?1:0)-hoist)*(still?1:1-exp(-dt*2.2));
+    for(const g of globes){g.bright+=(lit(g.tag)-g.bright)*ease;g.at[1]=g.home+hoist*14}
     const age=t-eventAt;
     if(mode==='event'){
       if(!told&&(still||age>1.38)){told=true;target=impact;reach=9;sent=still?-10:t}
@@ -257,15 +267,17 @@
     house=still?dark:house+(dark-house)*(1-exp(-dt*3.2));
     beam=still?shine:beam+(shine-beam)*(1-exp(-dt*6));
     // Draw fewer pixels when this computer cannot hold about 27 frames a second.
-    if(!still&&t>3){
+    if(!still&&t>1.5){
       pace+=(dt-pace)*.1;
-      if(pace>.037&&quality>.4&&t-checked>.6){quality*=.85;checked=t;pace=.033}
+      if(pace>.037&&quality>.4&&t-checked>.4){quality*=.85;checked=t;pace=.033}
     }
     const pixels=(move||drag?1240000:2300000)*quality;
     const ratio=min(devicePixelRatio,Math.sqrt(pixels/(innerWidth*innerHeight)),2);
     const dir=point(cam.yaw,sin(cam.pitch),cos(cam.pitch));
     draw({water,w:Math.round(innerWidth*ratio),h:Math.round(innerHeight*ratio),t:still?0:t,zoom:cam.zoom,eye:cam.eye,dir,target,
       age:sent<0?-1:still?.55:t-sent,strength:1,house,reach,beam:[...colossus,beam]});
+    const pulse=mode==='crew'?1:mode==='event'?.35:.3+.9*calling;
+    bodies({eye:cam.eye,look:dir,zoom:cam.zoom,level:water,t:still?0:t,house,glow:pulse,beam:[...colossus,beam],boat,globes});
     light(glowing(t),{eye:cam.eye,look:dir,zoom:cam.zoom,level:water});
     overlay();
     if(!still||move)wake();
@@ -274,20 +286,40 @@
   // ---- input
   $('home').onclick=home;
   $('hail').onclick=crew;
+  // The globes hang between the name and the boat in the opening view.
+  function hang(){
+    const c=overview(true),mobile=small(),aspect=innerWidth/innerHeight;
+    (mobile?[[.24,.2,9],[.72,.14,10.5]]:[[.56,.36,8.6],[.69,.2,10.4]]).forEach(([sx,sy,depth],i)=>{
+      const a=(sx-.5)*c.zoom*aspect*depth,b=(.5-sy)*c.zoom*depth;
+      const f=depth*cos(c.pitch)-b*sin(c.pitch);
+      const at=globes[i].at=[c.eye[0]+a*cos(c.yaw)+f*sin(c.yaw),c.eye[1]+b*cos(c.pitch)+depth*sin(c.pitch),c.eye[2]-a*sin(c.yaw)+f*cos(c.yaw)];
+      globes[i].home=at[1];
+    });
+  }
+  hang();
   $('ride').onclick=ride;
   $('back').onclick=()=>mode==='event'?crew():home();
-  $('fullscreen').hidden=!document.fullscreenEnabled;
+  let noteTimer;
+  // iPhones have no full screen for pages, so they get no button.
+  $('fullscreen').hidden=!document.documentElement.requestFullscreen;
   $('fullscreen').onclick=async()=>{
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
-    }catch{$('fullscreen').hidden=true}
+    }catch{
+      // Embedded previews can refuse. Say so and keep the button.
+      $('note').textContent='This window blocks full screen. Try F11, or open the page in its own tab.';
+      $('note').classList.add('show');
+      clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('note').classList.remove('show'),5000);
+    }
   };
   document.addEventListener('fullscreenchange',()=>$('fullscreen').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen'));
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||!draw)return;
     if(e.key==='Escape')return mode==='event'?crew():home();
-    if(e.target===$('elevation')||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+    if(e.target===$('elevation'))return;
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();return climb(e.key==='ArrowUp'?.13:-.13)}
+    if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
     const step=e.key==='ArrowRight'?1:-1;
     if(mode==='crew'){
       const i=items.findIndex(it=>it.tag===document.activeElement);
@@ -295,41 +327,55 @@
     }else if(mode==='event')detect(active+step);
     else crew();
   });
-  for(const type of ['mouseover','mouseout','focusin','focusout'])$('menu').addEventListener(type,wake);
-  tank.onpointerdown=e=>{
-    if(!draw||!e.isPrimary||e.button!==0)return;
-    tank.setPointerCapture(e.pointerId);
-    drag={x:e.clientX,y:e.clientY,moved:false};
+  for(const type of ['mouseover','mouseout','focusin','focusout'])$('stage').addEventListener(type,wake);
+  // A drag may start on the boat, a globe or a menu item. Only a press that stays put counts as a click there.
+  const stage=$('stage');
+  let dragged=false;
+  stage.onpointerdown=e=>{
+    dragged=false;
+    if(!draw||!e.isPrimary||e.button!==0||!(e.target===tank||e.target.closest('#hail,#links,#menu')))return;
+    drag={x:e.clientX,y:e.clientY,moved:false,wall:e.target===tank};
   };
-  tank.onpointermove=e=>{
+  stage.addEventListener('click',e=>{if(dragged){dragged=false;e.preventDefault();e.stopPropagation()}},true);
+  stage.ondragstart=e=>e.preventDefault();
+  stage.onpointermove=e=>{
     if(!drag||!e.isPrimary)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!drag.moved&&hypot(dx,dy)<5)return;
-    if(!drag.moved){free();drag.moved=true;drag.orbit=orbit;drag.tilt=tilt}
-    orbit=drag.orbit-dx*(freeCam.zoom<1.2?1.18:2.5)/innerHeight;
-    tilt=clamp(drag.tilt+dy*cam.zoom/innerHeight,-1.49-freeCam.pitch,1.49-freeCam.pitch);
-    cam=pose();wake();
+    if(!drag.moved){stage.setPointerCapture(e.pointerId);dragged=true;free();Object.assign(drag,{moved:true,orbit,tilt,rise:riseGoal,lift:liftGoal,spin})}
+    const turn=dx*2.5/innerHeight, touch=e.pointerType!=='mouse';
+    if(mode==='event'){spin=drag.spin-turn;liftGoal=clamp(drag.lift+dy/innerHeight,0,1)}
+    else if(mode==='crew'){
+      orbit=clamp(drag.orbit-turn*.4,small()?-.03:-.5,small()?.03:.5);tilt=clamp(drag.tilt+dy*.4/innerHeight,-.12,.4);
+      if(touch&&dy>innerHeight*.16){drag=null;home()}
+    }else{
+      orbit=drag.orbit-turn;
+      // A finger moves you up and down like a page. A mouse tilts the view.
+      if(touch){
+        riseGoal=clamp(drag.rise+dy/innerHeight*1.3,0,1);
+        if(drag.rise===0&&dy<-innerHeight*.16&&abs(dx)<abs(dy)){drag=null;crew()}
+      }else tilt=clamp(drag.tilt+dy*cam.zoom/innerHeight,-1.1,1.1);
+    }
+    wake();
   };
-  tank.onpointerup=e=>{
+  stage.onpointerup=e=>{
     if(!drag||!e.isPrimary)return;
-    if(!drag.moved){
-      const p=project([boat[0],water+.46,boat[2]]);
-      if(mode!=='crew'&&p.depth>0&&hypot(e.clientX-p.x,e.clientY-p.y)<p.scale*1.75)crew();
-      else pulseAt(e.clientX,e.clientY);
+    if(!drag.moved&&drag.wall){
+      pulseAt(e.clientX,e.clientY);
     }
     drag=null;wake();
   };
-  tank.onlostpointercapture=()=>{drag=null;wake()};
-  tank.onwheel=e=>{
+  // A touch is first held by whatever it started on. Handing it to the stage fires a "lost" event from there, which is not the end of the drag.
+  stage.onlostpointercapture=e=>{if(e.target===stage){drag=null;wake()}};
+  stage.onpointercancel=()=>{drag=null;wake()};
+  $('stage').addEventListener('wheel',e=>{
     if(!draw||e.ctrlKey)return;
-    e.preventDefault();free();
-    orbit+=(e.deltaY+e.deltaX)*(e.deltaMode===1?.035:.0021);
-    cam=pose();wake();
-  };
-  addEventListener('resize',()=>{
-    if(mode==='free'&&freeCam)freeCam.zoom=between(overview(true),overview(false),clamp((freeCam.eye[1]-water-1.3)/18.1,0,1)).zoom;
-    quality=1;move=null;cam=pose();wake();
-  });
+    const text=$('project');
+    if(text.contains(e.target)&&text.scrollHeight>text.clientHeight+2)return;
+    e.preventDefault();
+    climb(-e.deltaY*(e.deltaMode===1?.034:.00105));
+  },{passive:false});
+  addEventListener('resize',()=>{quality=.8;move=null;hang();cam=pose();wake()});
   document.addEventListener('visibilitychange',wake);
   calm.addEventListener('change',wake);
   tank.addEventListener('webglcontextlost',e=>{e.preventDefault();draw=null;home();document.body.classList.add('static');$('list').hidden=false});
